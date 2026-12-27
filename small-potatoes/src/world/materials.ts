@@ -199,9 +199,10 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
             ? `{
           vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);
           float px = length(sx) + length(sy);
-          float amt = ${(bump * 0.03).toFixed(4)} * (1.0 - smoothstep(0.012, 0.06, px));
+          float amt = ${(bump * 0.03).toFixed(4)} * (1.0 - smoothstep(${kind === 'thatch' ? '0.003, 0.012' : '0.012, 0.06'}, px));
           // Limit the slope, not the height: steep pixels are what turn into speckle.
-          vec2 dh = clamp(vec2(dFdx(surfH), dFdy(surfH)) * amt, -0.3 * px, 0.3 * px);
+          // Straw is finer than a pixel from the yard, and lamps under the roof would catch every stray one.
+          vec2 dh = clamp(vec2(dFdx(surfH), dFdy(surfH)) * amt, ${kind === 'thatch' ? '-0.14 * px, 0.14 * px' : '-0.3 * px, 0.3 * px'});
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
           vec3 g = sign(det) * (dh.x * r1 + dh.y * r2);

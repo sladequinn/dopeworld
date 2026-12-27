@@ -190,7 +190,7 @@ export function dishModel(r: Recipe): Plated {
       w.rotation.set(0.2, a, 0.1);
       const hs = slice(t, 0, 0.5, 0.7);
       hs.scale.setScalar(s);
-      hs.rotation.set(0, -Math.PI / 2 + 0.3 - k * 0.2, 0.35);
+      hs.rotation.set(0, Math.PI / 2 + 0.3 - k * 0.5, 0.6);
       group(put(w, Math.cos(a) * 0.075, 0.08, Math.sin(a) * 0.06), put(hs, Math.cos(a + 1) * 0.08, 0.074, Math.sin(a + 1) * 0.07 + 0.03));
     });
     const salsa = lathe([[0.02, 0], [0.032, 0], [0.042, 0.03], [0.038, 0.03], [0.02, 0.016]], 18);
