@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Small Potatoes: sound</title>
+<style>
+  :root { --night: 0; --cream: #f6ead2; --clay: #c8643c; --gold: #eeb14a; color-scheme: dark; }
+  html { min-height: 100%; background: #23264f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; color: var(--cream); font: 15px/1.45 ui-rounded, "Nunito", "Avenir Next", system-ui, sans-serif;
+    background: linear-gradient(color-mix(in oklab, #2f7f86, #161a3d calc(var(--night) * 100%)), color-mix(in oklab, #4f7a4d, #23264f calc(var(--night) * 100%))) fixed; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 56px; display: grid; gap: 22px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 14px; margin: 0 0 10px; font-weight: 650; }
+  section { background: rgb(18 20 38 / .5); border-radius: 16px; padding: 18px 20px; }
+  .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 24px; }
+  label { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+  label input { grid-column: 1 / -1; width: 100%; accent-color: var(--gold); }
+  output { font-variant-numeric: tabular-nums; opacity: .85; }
+  .check { display: flex; align-items: center; gap: 8px; } .check input { width: auto; }
+  button { font: inherit; color: inherit; background: rgb(246 234 210 / .1); border: 1px solid rgb(246 234 210 / .22); border-radius: 10px;
+    padding: 9px 14px; cursor: pointer; transition: background .15s, transform .08s; }
+  button:hover { background: rgb(246 234 210 / .2); } button:active { transform: scale(.96); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  #start { background: var(--clay); border-color: transparent; font-weight: 650; padding: 11px 20px; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; } .group + h2 { margin-top: 16px; }
+  canvas { display: block; width: 100%; height: 200px; border-radius: 10px; background: #0c0e20; }
+  .row { display: flex; justify-content: space-between; margin-top: 8px; opacity: .85; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Small Potatoes: sound</h1><button id="start">Start sound</button></header>
+  <section>
+    <div class="sliders">
+      <label>Hour <output id="hour-out"></output><input id="hour" type="range" min="0" max="24" step="0.05" value="10"></label>
+      <label>Fire nearness <output id="fire-out"></output><input id="fire" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <label>Pot nearness <output id="pot-out"></output><input id="pot" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <label>Spring nearness <output id="spring-out"></output><input id="spring" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <label>Volume <output id="volume-out"></output><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <label class="check"><input id="run" type="checkbox"> Let time run, one hour every 5 s</label>
+    </div>
+  </section>
+  <section id="events"></section>
+  <section>
+    <h2>What is playing (30 Hz to 16 kHz, last 12 s)</h2>
+    <canvas id="scope" width="1000" height="200"></canvas>
+    <div class="row"><span id="mood"></span><span id="meter">Silent</span></div>
+  </section>
+</main>
+<script type="module" src="./sound.ts"></script>
+</body>
+</html>
