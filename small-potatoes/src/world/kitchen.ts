@@ -84,6 +84,17 @@ function signTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** How far a point under the roof should fade so the cook stays in view, 0 to 1. */
+export const IN_THE_WAY = /* glsl */ `
+uniform float uCut; uniform vec3 uCook;
+float inTheWay(vec3 w) {
+  vec3 ray = uCook - cameraPosition; float len = length(ray); ray /= len;
+  vec3 rel = w - cameraPosition; float along = dot(rel, ray);
+  float line = (1.0 - smoothstep(0.55, 0.95, length(rel - ray * along))) * step(along, len - 0.35);
+  float above = smoothstep(${(KITCHEN.y + 1.95).toFixed(2)}, ${(KITCHEN.y + 2.2).toFixed(2)}, w.y) * step(along, len + 0.6);
+  return uCut * max(line, above) * step(${(KITCHEN.y + 1.45).toFixed(2)}, w.y);
+}`;
+
 export class Kitchen {
   readonly root = new THREE.Group();
   readonly house = new THREE.PointLight(0xffc792, 0, 11, 1.4);
@@ -100,8 +111,8 @@ export class Kitchen {
   private inner = glowMat(0xff5a18, 0);
   /** Lit by its own small lamp after dark so the name always reads. */
   private board = new THREE.MeshStandardMaterial({ roughness: 0.8, emissive: 0xffd9a0, emissiveIntensity: 0 });
-  private cut = { value: 0 };
-  private cook = { value: V(0, 0, 0) };
+  readonly cut = { value: 0 };
+  readonly cook = { value: V(0, 0, 0) };
   private flames: THREE.Mesh;
   private flameMat: THREE.ShaderMaterial;
   private stove: THREE.Mesh;
@@ -376,29 +387,25 @@ export class Kitchen {
     root.add(this.house, this.fire);
   }
 
-  /** Dissolves whatever stands between the camera and the cook while she is under the roof. */
-  cutaway(m: THREE.MeshStandardMaterial, all = false) {
+  /** Dissolves whatever stands between the camera and the cook while she is under the roof. Lift makes small hanging things go whole. */
+  cutaway(m: THREE.MeshStandardMaterial, all = false, lift = 0) {
     const prev = m.onBeforeCompile;
     const key = m.customProgramCacheKey();
     m.onBeforeCompile = (s, gl) => {
       prev.call(m, s, gl);
       s.uniforms.uCut = this.cut;
       s.uniforms.uCook = this.cook;
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut; uniform vec3 uCook;').replace(
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${IN_THE_WAY}`).replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         if (uCut > 0.0) {
-          vec3 ray = uCook - cameraPosition; float len = length(ray); ray /= len;
-          vec3 rel = vAtmoW - cameraPosition; float along = dot(rel, ray);
-          float line = (1.0 - smoothstep(0.55, 0.95, length(rel - ray * along))) * step(along, len - 0.35);
-          float above = smoothstep(${(KITCHEN.y + 1.95).toFixed(2)}, ${(KITCHEN.y + 2.2).toFixed(2)}, vAtmoW.y) * step(along, len + 0.6);
-          float gone = uCut * max(max(line, above) * step(${(KITCHEN.y + 1.45).toFixed(2)}, vAtmoW.y), ${all ? '1.0' : '0.0'});
+          float gone = ${all ? 'uCut' : `inTheWay(vAtmoW + vec3(0.0, ${lift.toFixed(2)}, 0.0))`};
           float d = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
           if (d < gone * 1.02) discard;
         }`,
       );
     };
-    m.customProgramCacheKey = () => `${key}|cut${all}`;
+    m.customProgramCacheKey = () => `${key}|cut${all}${lift}`;
   }
 
   private buildRoof(r: () => number) {

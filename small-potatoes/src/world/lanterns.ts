@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { damp, rng, smooth } from '../core/math';
 import { ATMO, bakeLightField, setSlot, setSlotW, Slot, type FieldLight } from './atmosphere';
 import { at, beam, lathe, merge, paint } from './geo';
+import { IN_THE_WAY, type Kitchen } from './kitchen';
 import { ALL_STAIRS, BEDS, GATE, groundAt, KITCHEN, LEVELS, SPRING, zAt } from './layout';
 import { noiseTex, surf } from './materials';
 
@@ -19,9 +20,12 @@ interface Lamp extends FieldLight {
 const FLAME_VS = /* glsl */ `
 attribute vec4 aAt; attribute float aLit; attribute float aSeed;
 uniform float uTime, uSize, uTall; varying vec2 vUv; varying float vLit; varying float vS; varying vec3 vAtmoP;
+${IN_THE_WAY}
 void main() {
-  vUv = position.xy + 0.5; vS = aSeed; vLit = aLit;
+  vUv = position.xy + 0.5; vS = aSeed;
   vec4 mv = viewMatrix * vec4(aAt.xyz, 1.0);
+  vLit = aLit * smoothstep(0.7, 1.8, -mv.z);
+  if (uCut > 0.0) vLit *= 1.0 - inTheWay(aAt.xyz + vec3(0.0, 0.4, 0.0));
   float s = aAt.w * uSize * smoothstep(0.0, 0.5, aLit);
   mv.xy += vec2(position.x * s, (position.y + 0.5 * (uTall - 1.0)) * s * uTall);
   vAtmoP = aAt.xyz;
@@ -109,6 +113,8 @@ export class Lanterns {
   rich = 0;
   /** The hanging gourds, so the kitchen can clear them out of the camera's way. */
   gourdMat!: THREE.MeshStandardMaterial;
+  /** Their cords and posts. */
+  woodMat!: THREE.MeshStandardMaterial;
   private litAttr: THREE.InstancedBufferAttribute;
   private bodies: { mesh: THREE.InstancedMesh; attr: THREE.InstancedBufferAttribute; idx: number[] }[] = [];
   private flame: THREE.ShaderMaterial;
@@ -116,7 +122,7 @@ export class Lanterns {
   private dirty = true;
   private bakeIn = 0;
 
-  constructor() {
+  constructor(kitchen: Kitchen) {
     this.place();
     const n = this.lamps.length;
     const atArr = new Float32Array(n * 4);
@@ -135,8 +141,9 @@ export class Lanterns {
     quad.setAttribute('aLit', this.litAttr);
     const common = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: FLAME_VS };
     const time = { value: 0 };
-    this.flame = new THREE.ShaderMaterial({ ...common, fragmentShader: FLAME_FS, uniforms: { uNoise: { value: noiseTex }, uTime: time, uSize: { value: 0.34 }, uTall: { value: 1.7 } } });
-    this.halo = new THREE.ShaderMaterial({ ...common, fragmentShader: HALO_FS, uniforms: { uTime: time, uSize: { value: 4.2 }, uTall: { value: 1 }, uHalo: { value: 0.4 } } });
+    const cut = { uCut: kitchen.cut, uCook: kitchen.cook };
+    this.flame = new THREE.ShaderMaterial({ ...common, fragmentShader: FLAME_FS, uniforms: { ...cut, uNoise: { value: noiseTex }, uTime: time, uSize: { value: 0.34 }, uTall: { value: 1.7 } } });
+    this.halo = new THREE.ShaderMaterial({ ...common, fragmentShader: HALO_FS, uniforms: { ...cut, uTime: time, uSize: { value: 4.2 }, uTall: { value: 1 }, uHalo: { value: 0.4 } } });
     for (const [m, order] of [[this.halo, 6], [this.flame, 7]] as const) {
       const mesh = new THREE.InstancedMesh(quad, m, n);
       mesh.frustumCulled = false;
@@ -240,7 +247,7 @@ export class Lanterns {
       parts.push(paint(beam(top, top.clone().add(new THREE.Vector3(0, 0.27, 0)), 0.011, 0.011, { sides: 4 }), 0xc9b28a));
       parts.push(paint(beam(new THREE.Vector3(px, gy + 1.5, pz), new THREE.Vector3(px, gy + 1.68, pz), 0.078, 0.074, { sides: 8 }), [0xb01f3c, 0x1f8f96, 0xe9a01f][i % 3]!));
     });
-    const wood = new THREE.Mesh(merge(parts), surf({ kind: 'wood', color: 0xffffff, vertexColors: true, bump: 1 }));
+    const wood = new THREE.Mesh(merge(parts), (this.woodMat = surf({ kind: 'wood', color: 0xffffff, vertexColors: true, bump: 1 })));
     wood.castShadow = wood.receiveShadow = true;
     this.root.add(wood);
   }

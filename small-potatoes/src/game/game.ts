@@ -58,7 +58,7 @@ export class Game implements Env {
   readonly sky = new Sky();
   readonly terrain = new Terrain();
   readonly kitchen = new Kitchen();
-  readonly lanterns = new Lanterns();
+  readonly lanterns = new Lanterns(this.kitchen);
   readonly scenery = new Scenery();
   readonly spring = new Spring();
   readonly crops = new Crops();
@@ -116,7 +116,8 @@ export class Game implements Env {
     this.service.onArrive = (at) => this.herd.announce(at);
     this.service.nav = this.herd.nav;
     this.herd.onDelivered = () => this.larder.sync(this.state.larder);
-    this.kitchen.cutaway(this.lanterns.gourdMat);
+    this.kitchen.cutaway(this.lanterns.gourdMat, false, 0.35);
+    this.kitchen.cutaway(this.lanterns.woodMat);
     this.scene.add(this.sky.root, this.terrain.root, this.kitchen.root, this.lanterns.root, this.scenery.root, this.spring.root, this.crops.root, this.par.mesh, this.cook.root, this.accent, this.herd.root, this.service.root);
     this.quality = new QualityControl(gl, this.post, this.light, this.sky, this.scenery);
     this.quality.set(this.settings.quality);
