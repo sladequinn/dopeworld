@@ -356,7 +356,7 @@ export class Terrain {
       const y = LEVELS[b.level]!.h;
       const edge = (x: number, s: number, along: boolean) => {
         const l = 0.3 + r() * 0.2;
-        const g = softBox(along ? l : 0.2, 0.2 + r() * 0.08, along ? 0.2 : l, 0.3, 2, 0.35, Math.floor(r() * 90));
+        const g = softBox(along ? l : 0.2, 0.2 + r() * 0.08, along ? 0.2 : l, 0.5, 3, 0.26, Math.floor(r() * 90));
         at(g, x, y + 0.06, zAt(s, x), (r() - 0.5) * 0.5);
         list.push(paint(g, new THREE.Color(0xa3957f).lerp(new THREE.Color(0x77797a), r()).multiplyScalar(0.7 + r() * 0.35), 0.1, 3));
       };

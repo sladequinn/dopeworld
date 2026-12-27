@@ -166,13 +166,16 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
           ${
             moss > 0
               ? `vec4 n3 = tri(vSurfPos * ${(scale * 3.4).toFixed(3)}, b);
-            float cushion = smoothstep(-0.25, 0.8, n3.g) * 0.4 + n3.r * 0.6;
-            float mk = vWorldNy * 0.55 + (n2.r - 0.5) * 1.5 + (n.r - 0.5) * 0.7 + (n3.r - 0.5) * 0.5 + ${(moss - 0.72).toFixed(3)};
+            vec4 n4 = tri(vSurfPos * ${(scale * 11).toFixed(3)} + 0.19, b);
+            float near = 1.0 - smoothstep(0.004, 0.02, fwidth(vSurfPos.x) + fwidth(vSurfPos.y) + fwidth(vSurfPos.z));
+            float tuft = mix(0.5, smoothstep(0.0, 0.7, n4.g) * 0.5 + n4.b * 0.5, near);
+            float cushion = n3.r * 0.55 + smoothstep(-0.4, 1.0, n3.g) * 0.12 + tuft * 0.36;
+            float mk = vWorldNy * 0.55 + (n2.r - 0.5) * 1.5 + (n.r - 0.5) * 0.7 + (n3.r - 0.5) * 0.5 + (tuft - 0.5) * 0.12 + ${(moss - 0.72).toFixed(3)};
             surfMoss = smoothstep(0.0, 0.22, mk);
-            vec3 mc = mix(vec3(0.055, 0.13, 0.03), vec3(0.17, 0.30, 0.06), n.b * 0.45 + n.r * 0.3 + cushion * 0.4) * (0.74 + cushion * 0.4);
-            mc = mix(mc, vec3(0.30, 0.33, 0.08), smoothstep(0.62, 0.8, n2.b) * 0.6);
+            vec3 mc = mix(vec3(0.055, 0.13, 0.03), vec3(0.17, 0.30, 0.06), n.b * 0.45 + n.r * 0.3 + cushion * 0.4) * (0.62 + cushion * 0.5);
+            mc = mix(mc, vec3(0.24, 0.29, 0.08) * (0.7 + cushion * 0.5), smoothstep(0.62, 0.8, n2.b) * 0.5);
             diffuseColor.rgb = mix(diffuseColor.rgb, mc, surfMoss * 0.94);
-            h += surfMoss * (0.4 + cushion * 0.55 + n.b * 0.3);`
+            h += surfMoss * (0.4 + n3.r * 0.5 + tuft * 0.1 + n.b * 0.25);`
               : ''
           }
           surfH = h;
