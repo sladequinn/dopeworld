@@ -168,9 +168,31 @@ export class Service {
     return this.opened && !this.queue.length && !this.visits.length;
   }
 
+  /** Over the cook's shoulder, toward the guest. Walking away hands the camera back. */
+  private face(v: Visit) {
+    const g = v.spot.pos;
+    const c = this.env.cook.root.position;
+    if (Math.hypot(c.x - g.x, c.z - g.z) > v.def.radius + 3.6) return;
+    const floor = v.spot.kind === 'floor';
+    // Guests on the ground face the kitchen, so they are seen from there whichever side the cook is on.
+    const away = floor ? new THREE.Vector3(0.5, 0, -1) : new THREE.Vector3(c.x - g.x, 0, c.z - g.z);
+    away.normalize();
+    const side = new THREE.Vector3(-away.z, 0, away.x);
+    if ((KITCHEN.x - g.x) * side.x < 0) side.negate();
+    const h = v.def.height;
+    const pos = g.clone().addScaledVector(away, v.def.radius + Math.max(1.7, h * 1.2) + 0.5).addScaledVector(side, 0.95);
+    const seat = floor ? 0 : K.deck;
+    pos.y = Math.max(g.y + seat + h * 0.74 + 0.25, this.ground(pos.x, pos.z) + 1.35);
+    this.env.rig.to({ pos, look: g.clone().add(new THREE.Vector3(0, seat + Math.max(0.9, h * 0.5), 0)).addScaledVector(side, 0.12), fov: 42 }, 1.2);
+  }
+
   greet(v: Visit) {
     const ui = this.env.ui;
-    const close = () => ui.close();
+    this.face(v);
+    const close = () => {
+      ui.close();
+      this.env.rig.to(null, 1.4);
+    };
     const want = dish(v.order)?.name ?? 'something warm';
     if (v.phase === 'ordered') {
       ui.talk(v.def.name, `${v.line} (${want} would be just right. Anything warm will do.)`, [{ label: 'Coming up', act: close }]);
@@ -192,6 +214,7 @@ export class Service {
     s.carrying = null;
     const liked = v.def.appetite.dishes.includes(c.dish) || c.tags.some((t) => v.def.appetite.flavors.includes(t));
     const exact = c.dish === v.order;
+    this.face(v);
     v.phase = 'eating';
     if (v.spot.kind === 'stool') {
       const plate = dishModel(recipeFrom(c.dish, c.parts)).root;
@@ -220,10 +243,14 @@ export class Service {
     this.onServed?.();
     const go = () => {
       env.ui.close();
+      if (env.rig.inShot) env.rig.to(null, 2.6);
       void this.depart(v);
     };
     // Never interrupt hands-on work with a dialog: the thanks wait until the cook looks up.
-    this.thanks.push(() => env.ui.say(v.def.name, after, [{ label: v.def.kind === 'spirit' ? 'Go gently' : 'Safe road', act: go }]));
+    this.thanks.push(() => {
+      this.face(v);
+      env.ui.say(v.def.name, after, [{ label: v.def.kind === 'spirit' ? 'Go gently' : 'Safe road', act: go }]);
+    });
   }
   private thanks: (() => void)[] = [];
 

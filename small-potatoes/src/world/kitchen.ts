@@ -85,8 +85,8 @@ function signTexture(): THREE.CanvasTexture {
 
 export class Kitchen {
   readonly root = new THREE.Group();
-  readonly house = new THREE.PointLight(0xffa24a, 0, 11, 1.6);
-  readonly fire = new THREE.PointLight(0xff6a22, 0, 8, 1.7);
+  readonly house = new THREE.PointLight(0xffc792, 0, 11, 1.4);
+  readonly fire = new THREE.PointLight(0xff7c38, 0, 8, 1.7);
   readonly bunting: THREE.Mesh;
   /** World positions other systems need. */
   readonly chimney = V(0, 0, 0);
@@ -97,8 +97,8 @@ export class Kitchen {
   heat = 0;
   private embers = glowMat(0xff4a10, 0);
   private inner = glowMat(0xff5a18, 0);
-  private roof: THREE.Mesh[] = [];
-  private roofFade = { value: 0 };
+  private cut = { value: 0 };
+  private cook = { value: V(0, 0, 0) };
   private flames: THREE.Mesh;
   private flameMat: THREE.ShaderMaterial;
   private stove: THREE.Mesh;
@@ -114,8 +114,9 @@ export class Kitchen {
     const weave = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.7 });
     const cloth = [11, 23, 37, 52].map((s) => surf({ kind: 'cloth', color: 0xffffff, map: textileTexture(s), side: THREE.DoubleSide, bump: 0.8, scale: 1.2 }));
+    for (const m of [wood, plain, weave, ...cloth]) this.cutaway(m);
     const b = new Builder();
-    const woods = [0x8d6240, 0x7a5233, 0x9a7048, 0x6b472c];
+    const woods = [0xa07a55, 0x8d6846, 0xad8560, 0x7f5c3f];
     const hw = KITCHEN.w / 2;
     const hd = KITCHEN.d / 2;
 
@@ -363,23 +364,39 @@ export class Kitchen {
     this.stove.position.set(K.potX, K.counterY + 0.1, cz - 0.05);
     root.add(this.flames, this.stove);
 
-    this.house.position.set(0.3, 2.05, 0.5);
+    this.house.position.set(0.2, 2.6, 1.45);
     this.fire.position.set(o.x, K.deck + 1.0, o.z + 1.35);
     root.add(this.house, this.fire);
   }
 
+  /** Dissolves whatever stands between the camera and the cook while she is under the roof. */
+  private cutaway(m: THREE.MeshStandardMaterial, all = false) {
+    const prev = m.onBeforeCompile;
+    const key = m.customProgramCacheKey();
+    m.onBeforeCompile = (s, gl) => {
+      prev.call(m, s, gl);
+      s.uniforms.uCut = this.cut;
+      s.uniforms.uCook = this.cook;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut; uniform vec3 uCook;').replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        if (uCut > 0.0) {
+          vec3 ray = uCook - cameraPosition; float len = length(ray); ray /= len;
+          vec3 rel = vAtmoW - cameraPosition; float along = dot(rel, ray);
+          float line = (1.0 - smoothstep(0.55, 0.95, length(rel - ray * along))) * step(along, len - 0.35);
+          float above = smoothstep(${(KITCHEN.y + 1.95).toFixed(2)}, ${(KITCHEN.y + 2.2).toFixed(2)}, vAtmoW.y) * step(along, len + 0.6);
+          float gone = uCut * max(max(line, above) * step(${(KITCHEN.y + 1.45).toFixed(2)}, vAtmoW.y), ${all ? '1.0' : '0.0'});
+          float d = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+          if (d < gone * 1.02) discard;
+        }`,
+      );
+    };
+    m.customProgramCacheKey = () => `${key}|cut${all}`;
+  }
+
   private buildRoof(r: () => number) {
     const thatch = surf({ kind: 'thatch', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, bump: 1.6, moss: 0.16, scale: 0.4 });
-    const fade = this.roofFade;
-    const prev = thatch.onBeforeCompile;
-    thatch.onBeforeCompile = (s, gl) => {
-      prev.call(thatch, s, gl);
-      s.uniforms.uRoofFade = fade;
-      s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uRoofFade;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 q = floor(gl_FragCoord.xy); float d = fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))); if (d < uRoofFade) discard; }');
-    };
-    thatch.customProgramCacheKey = () => 'thatch-fade';
+    this.cutaway(thatch, true);
     const list: THREE.BufferGeometry[] = [];
     const hw = KITCHEN.w / 2 + 0.55;
     const run = KITCHEN.d / 2 + 0.95;
@@ -432,7 +449,6 @@ export class Kitchen {
     const m = new THREE.Mesh(merge(list), thatch);
     m.castShadow = m.receiveShadow = true;
     this.root.add(m);
-    this.roof.push(m);
   }
 
   private buildBunting(): THREE.Mesh {
@@ -469,12 +485,14 @@ export class Kitchen {
     return m;
   }
 
-  update(dt: number, time: number, night: number, camInside: boolean) {
-    const f = this.roofFade;
-    f.value += ((camInside ? 0.93 : 0) - f.value) * (1 - Math.exp(-dt * 5));
+  update(dt: number, time: number, night: number, camInside: boolean, cook: THREE.Vector3) {
+    const f = this.cut;
+    f.value += ((camInside ? 1 : 0) - f.value) * (1 - Math.exp(-dt * 5));
+    if (f.value < 0.004) f.value = 0;
+    this.cook.value.set(cook.x, cook.y + 1.2, cook.z);
     const flick = 0.9 + 0.1 * Math.sin(time * 9.1) * Math.sin(time * 5.3) + 0.05 * Math.sin(time * 17);
-    this.house.intensity = night * 6 * (0.97 + flick * 0.03);
-    this.fire.intensity = this.heat * (8 + night * 6) * flick;
+    this.house.intensity = (4.4 + night * 0.8) * (0.97 + flick * 0.03);
+    this.fire.intensity = this.heat * (5 + night * 3) * flick;
     this.embers.emissiveIntensity = this.heat * 3.2 * flick;
     this.inner.emissiveIntensity = this.heat * 1.5 * flick;
     this.flameMat.uniforms.t!.value = time;

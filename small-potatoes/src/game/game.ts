@@ -746,7 +746,7 @@ export class Game implements Env {
       this.ui.setTime(s.day, s.hour, s.phase);
       this.ui.setBasket(s);
       this.spot = null;
-      if (free && !this.wide && this.petting <= 0) {
+      if (free && !this.wide && !this.rig.inShot && this.petting <= 0) {
         const p = this.player.pos;
         const list = this.spots().sort((a, b) => a.rank + Math.hypot(a.pos.x - p.x, a.pos.z - p.z) * 0.3 - b.rank - Math.hypot(b.pos.x - p.x, b.pos.z - p.z) * 0.3);
         this.spot = list[0] ?? null;
@@ -811,7 +811,7 @@ export class Game implements Env {
     this.sky.update(t, L);
     this.lanterns.update(dt, t, hour, L.night);
     if (s.phase !== 'day' && playing) this.kitchen.heat = damp(this.kitchen.heat, 1, 0.5, dt);
-    this.kitchen.update(dt, t, L.night, this.rig.underRoof);
+    this.kitchen.update(dt, t, L.night, this.rig.underRoof, this.player.pos);
     this.lanterns.setKitchenGlow(L.night, this.kitchen.heat * (0.25 + L.night * 0.75));
     const warm = playing ? this.gift('warm-spring') : 0;
     this.spring.update(dt, warm, L.hor);
