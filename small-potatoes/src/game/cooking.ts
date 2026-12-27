@@ -378,6 +378,7 @@ export class Cooking implements Activity {
     const to = new THREE.Color(this.recipe.look.sauce);
     const total = TAU * 5;
     env.play('sizzle');
+    let stirredAt = -9;
     let soundAt = 0;
     return {
       kind: 'stir',
@@ -397,8 +398,9 @@ export class Cooking implements Activity {
         ang += da;
         turn += Math.abs(da);
         this.potSpin = damp(this.potSpin, (da / Math.max(dt, 0.001)) * 0.55, 3, dt);
-        if (turn - soundAt > 1.6) {
+        if (turn - soundAt > 1.6 && env.time - stirredAt > 0.95) {
           soundAt = turn;
+          stirredAt = env.time;
           env.play('stir');
         }
         const k = clamp(turn / total);
