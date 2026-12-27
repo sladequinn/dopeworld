@@ -585,7 +585,6 @@ export class Alpaca extends Camelid {
   private *pronk(): Script {
     this.stand();
     yield* this.hold(0.4);
-    const heading = this.root.rotation.y;
     for (let i = 0; i < 6; i++) {
       this.ch.aim('tail', -1, 9);
       this.ch.aim('earBack', 0.5, 9);
@@ -599,7 +598,7 @@ export class Alpaca extends Camelid {
         const [x, z] = [p.x + Math.sin(a) * s, p.z + Math.cos(a) * s];
         const y = this.ctx.groundAt(x, z);
         if (Math.abs(y - p.y) < 0.2) p.set(x, y, z);
-        this.root.rotation.y += (turn + Math.sin(heading) * 0) * this.dt * 2;
+        this.root.rotation.y += turn * this.dt * 2;
       });
       this.ch.snap('bounce', 0);
       yield* this.hold(0.12);

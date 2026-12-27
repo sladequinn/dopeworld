@@ -20,8 +20,8 @@ function sculpt(coarse: boolean): Shape {
     { name: 'jaw', parent: 'head', at: [0, 0.47, 0.47] },
     { name: 'earL', parent: 'head', at: [0.075, 0.645, 0.405] },
     { name: 'earR', parent: 'head', at: [-0.075, 0.645, 0.405] },
-    { name: 'lidL', parent: 'head', at: [0.082, 0.6, 0.524] },
-    { name: 'lidR', parent: 'head', at: [-0.082, 0.6, 0.524] },
+    { name: 'lidL', parent: 'head', at: [0.077, 0.6, 0.524] },
+    { name: 'lidR', parent: 'head', at: [-0.077, 0.6, 0.524] },
     { name: 'hat1', parent: 'head', at: [0, 0.655, 0.45] },
     { name: 'hat2', parent: 'head', at: [0, 0.655, 0.45] },
     { name: 'hat3', parent: 'head', at: [0, 0.655, 0.45] },
@@ -68,7 +68,7 @@ function sculpt(coarse: boolean): Shape {
     }
     s.blob('head', [0.106 * x, 0.6, 0.53], 0.024, { k: 0.016, cut: true });
     // Heavy lid folds, so a drowsy eye sinks into the face.
-    s.limb('head', [0.072 * x, 0.63, 0.495], [0.074 * x, 0.624, 0.55], 0.021, 0.015, { k: 0.014 });
+    s.limb('head', [0.075 * x, 0.631, 0.49], [0.076 * x, 0.626, 0.555], 0.024, 0.017, { k: 0.014 });
     s.limb('head', [0.078 * x, 0.571, 0.505], [0.076 * x, 0.572, 0.555], 0.02, 0.016, { k: 0.014 });
   }
   s.relief((x, y, z) => (noise3(x * 11, y * 11, z * 7) - 0.5) * 0.012 * smooth(0.45, 0.2, z));
@@ -92,7 +92,7 @@ function sculpt(coarse: boolean): Shape {
     s.ball('head', nostril, [0.0125, 0.0065, 0.005], { tag: 'nostril', color: [0.006, 0.004, 0.004], rough: 0.6 }, {
       seg: [8, 5], rot: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.3, 0.3 * x, 0.65 * x)),
     });
-    eye(s, x, [0.082, 0.6, 0.524], EYE_DIR, 0.0265, rgb(0x5a3a26), rgb(0x1c0f0a));
+    eye(s, x, [0.077, 0.6, 0.524], EYE_DIR, 0.0265, rgb(0x5a3a26), rgb(0x1c0f0a));
     ear(s, x > 0 ? 'earL' : 'earR', x, [0.072, 0.638, 0.4], [0.092, 0.7, 0.385], [0.75, 0, 0.66], (t) => 0.029 * Math.sin(Math.PI * (0.2 + 0.72 * t)) ** 0.7, {
       cup: 0.75, inner: rgb(0x4a2c22), outer: rgb(0x6b4527), fur: 0.005, seg: [5, 5],
     });
@@ -175,7 +175,7 @@ function painter(seed: number): (v: Paint) => void {
       v.color = mixC(coat, dark, 0.35);
       return;
     }
-    if (v.tag === 'lid') v.color = mixC(mixC(coat, pale, 0.3), dark, 0.12);
+    if (v.tag === 'lid') v.color = mixC(coat, dark, 0.3);
     if (v.tag !== 'skin') return;
     const patch = noise3(v.x * 7 + off, v.y * 7, v.z * 5);
     let c = mixC(coat, pale, sat(patch * 0.7 + smooth(0.35, 0.12, v.y) * 0.5));

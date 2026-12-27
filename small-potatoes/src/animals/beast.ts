@@ -200,7 +200,7 @@ export abstract class Beast implements Animal {
     this.locomote(this.dt);
     this.ch.step(this.dt);
     this.animate(this.dt);
-    this.mesh.geometry = this.geos[this.viewDist > this.spec.size * 9 ? 1 : 0]!;
+    this.mesh.geometry = this.geos[this.viewDist > this.spec.size * 5 ? 1 : 0]!;
   }
 
   dispose(): void {

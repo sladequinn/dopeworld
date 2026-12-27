@@ -403,7 +403,10 @@ export class Hummingbird extends Bird {
       wing.scale.setScalar(off);
       wing.rotation.order = 'ZYX';
       wing.rotation.set(0.05, x * 1.35, x * -0.75);
-      rig.get(`foot${n}`).rotation.x = air * 1.3 + (1 - air) * -pitch * 0.9;
+      const foot = rig.get(`foot${n}`);
+      foot.rotation.x = air * 1.3 + (1 - air) * -pitch * 0.9;
+      // Tucked into the belly feathers in flight.
+      foot.scale.setScalar(lerp(1, 0.42, clamp(air, 0, 1)));
     }
     const tail = rig.get('tail');
     tail.rotation.set(lerp(0.25, 0.3 + Math.sin(this.t * 5) * 0.09 - lean * 0.6, air), this.turning * -0.05, 0);
