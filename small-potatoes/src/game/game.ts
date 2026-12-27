@@ -291,8 +291,9 @@ export class Game implements Env {
     }
   }
   private duskShot(t: number): Shot {
-    const e = smooth(0, 44, t);
-    return { pos: V(-9.5 + e * 5.5, 13.6 - e * 2.2, zAt(3, 0) + 14.5 + e * 2.5), look: V(2.2 - e * 1.4, 4.4 + e * 0.5, zAt(3, 2) + e * 2), fov: 46 };
+    // Out over the clouds while the sun goes, then down toward the steps and the kitchen as the lamps catch.
+    const e = smooth(8, 40, t);
+    return { pos: V(-13 + e * 4.4, 10 + e * 0.9, -8 + e * 9.5), look: V(7 - e * 4.6, 3.6 - e * 2.6, 16 + e * 6), fov: 50 };
   }
 
   private rest() {

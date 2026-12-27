@@ -3,7 +3,7 @@ import { fbm, noise2, pick, rng, TAU } from '../core/math';
 import { at, beam, blob, Builder, merge, paint, softBox } from './geo';
 import { bedMask, CHANNEL_X, groundAt, halfWidth, KITCHEN, LEVELS, OBSTACLES, onDeck, pathDistance, sAt, SPRING, SPRING_Y, wildness, zAt } from './layout';
 import { noiseTex, surf, TEXTILE, textileTexture } from './materials';
-import { flowerClump, grassTuft, leaf, leafMat, plantGeo, quenua } from './plants';
+import { flowerClump, grassTuft, leaf, plantGeo, quenua, stillLeaf } from './plants';
 
 /** Grass, trees, wildflowers and shrines. */
 export class Scenery {
@@ -89,7 +89,7 @@ export class Scenery {
       OBSTACLES.push({ x, z, r: 0.35 * k });
     }
     const w = new THREE.Mesh(merge(wood), bark);
-    const l = new THREE.Mesh(merge(leaves), surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, scale: 0.8 }));
+    const l = new THREE.Mesh(merge(leaves), surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, thin: true, roughness: 0.8, scale: 0.8 }));
     for (const m of [w, l]) {
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
@@ -101,25 +101,26 @@ export class Scenery {
       const bz = zAt(bs, bx);
       const by = groundAt(bx, bz);
       const parts: THREE.BufferGeometry[] = [];
-      for (let i = 0; i < 150; i++) {
+      parts.push(paint(at(blob(0.5, 2, 0.2, 2.2, bx), 0, 0.4, 0, 0, 0, 0, [1, 0.95, 1]), 0x24401f));
+      for (let i = 0; i < 230; i++) {
         const u = r();
         const a = r() * TAU;
         const q = Math.sqrt(1 - u * u) * 0.62;
         const d = new THREE.Vector3(Math.cos(a) * q, u * 0.95 + 0.05, Math.sin(a) * q);
-        const g = at(leaf(0.13, 0.06, 0.3), d.x, d.y, d.z, -a + Math.PI / 2, -u * 0.7 + (r() - 0.5));
+        const g = at(leaf(0.21, 0.12, 0.3), d.x, d.y, d.z, -a + Math.PI / 2, -u * 0.7 + (r() - 0.5));
         const n = g.attributes.normal!;
         const v = d.clone().setY(d.y * 0.8 + 0.1).normalize();
         for (let k = 0; k < n.count; k++) n.setXYZ(k, v.x, v.y, v.z);
         parts.push(paint(g, new THREE.Color(0x3f6a32).lerp(new THREE.Color(0x7c9a48), r()).multiplyScalar(0.55 + u * 0.6)));
-        if (i % 4 === 0) {
+        if (i % 5 === 0) {
           const f = at(new THREE.CylinderGeometry(0.012, 0.036, 0.13, 7, 1, true), d.x * 1.1, d.y * 1.02 - 0.04, d.z * 1.1, a, 0.35);
-          parts.push(paint(f, i % 8 ? 0xd9215a : 0xf07a2e, 0.35));
+          parts.push(paint(f, i % 10 ? 0xd9215a : 0xf07a2e, 0.35));
         }
       }
       bushes.push(at(merge(parts), bx, by - 0.05, bz, r() * 6, 0, 0, 0.85 + r() * 0.5));
       OBSTACLES.push({ x: bx, z: bz, r: 0.45 });
     }
-    const b = new THREE.Mesh(merge(bushes), leafMat);
+    const b = new THREE.Mesh(merge(bushes), stillLeaf);
     b.castShadow = b.receiveShadow = true;
     this.root.add(b);
   }
@@ -369,7 +370,7 @@ export class Spring {
       if (wildness(x, z) > 0.5 || sAt(x, z) > 7) continue;
       petals.push(at(plantGeo(i % 2 ? 'succulent' : 'fern', '#4a8a44', '#ff9fc4', i, true), x, KITCHEN.y, z, a, 0, 0, 0.9));
     }
-    const pm = new THREE.Mesh(merge(petals), leafMat);
+    const pm = new THREE.Mesh(merge(petals), stillLeaf);
     pm.castShadow = true;
     this.root.add(pm);
   }

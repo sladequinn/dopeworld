@@ -4,7 +4,9 @@ import { HERBS, TUBERS, type PlantStyle } from '../content';
 import { at, beam, merge, paint } from './geo';
 import { surf } from './materials';
 
-export const leafMat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.09, roughness: 0.75, scale: 1.4 });
+export const leafMat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.09, thin: true, roughness: 0.75, scale: 1.4 });
+/** For foliage merged in world space, where height above the origin says nothing about how far a stem can bend. */
+export const stillLeaf = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, thin: true, roughness: 0.78, scale: 1.2 });
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Folded, arching leaf lying along +Z from the origin. */

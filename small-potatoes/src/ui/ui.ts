@@ -70,7 +70,7 @@ export class UI {
     const corner = h('div', 'corner', button('', 'Journal', () => this.openJournal(), 'J'), button('', 'Settings', () => this.openSettings(), 'Esc'));
     this.hud.append(this.dial, corner, this.basket);
     this.promptEl.onclick = () => this.onKeyAct?.();
-    root.append(this.hud, this.promptEl, this.toolEl, this.layer, this.toasts, this.fpsEl, this.loadEl);
+    root.append(this.hud, this.promptEl, this.toolEl, this.toasts, this.layer, this.fpsEl, this.loadEl);
   }
 
   loaded() {

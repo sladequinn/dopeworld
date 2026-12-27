@@ -311,9 +311,11 @@ export class Kitchen {
     BOXES.push({ x: KITCHEN.x + bx, z: KITCHEN.z + bz, hw: 0.6, hd: 1.1 });
 
     // Sign, hanging cloths and roofline.
+    const board = new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.8 });
+    this.cutaway(board);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.62, 0.06), [
       wood, wood, wood, wood,
-      new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.8 }), wood,
+      board, wood,
     ]);
     paint(sign.geometry, 0x8d6240);
     paint(sign.geometry, 0xffffff);
@@ -364,7 +366,7 @@ export class Kitchen {
     this.stove.position.set(K.potX, K.counterY + 0.1, cz - 0.05);
     root.add(this.flames, this.stove);
 
-    this.house.position.set(0.2, 2.6, 1.45);
+    this.house.position.set(0.2, 2.75, 1.45);
     this.fire.position.set(o.x, K.deck + 1.0, o.z + 1.35);
     root.add(this.house, this.fire);
   }
@@ -491,8 +493,8 @@ export class Kitchen {
     if (f.value < 0.004) f.value = 0;
     this.cook.value.set(cook.x, cook.y + 1.2, cook.z);
     const flick = 0.9 + 0.1 * Math.sin(time * 9.1) * Math.sin(time * 5.3) + 0.05 * Math.sin(time * 17);
-    this.house.intensity = (4.4 + night * 0.8) * (0.97 + flick * 0.03);
-    this.fire.intensity = this.heat * (5 + night * 3) * flick;
+    this.house.intensity = (4.4 - night * 1.4) * (0.97 + flick * 0.03);
+    this.fire.intensity = this.heat * (5 - night * 1.2) * flick;
     this.embers.emissiveIntensity = this.heat * 3.2 * flick;
     this.inner.emissiveIntensity = this.heat * 1.5 * flick;
     this.flameMat.uniforms.t!.value = time;

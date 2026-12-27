@@ -621,7 +621,7 @@ export class Cooking implements Activity {
     const env = this.env;
     const cam = env.rig.camera.position;
     env.accent.position.set(cam.x - 0.25, cam.y + 0.35, cam.z + 0.3);
-    env.accent.intensity = damp(env.accent.intensity, 0.35 + env.night * 0.75, 4, dt);
+    env.accent.intensity = damp(env.accent.intensity, 0.35 + env.night * 0.3, 4, dt);
     this.potSpin = damp(this.potSpin, 0, 0.8, dt);
     this.potBits.forEach((b, i) => {
       const u = b.userData as { a: number; q: number; d: number; sp: number; r: number };
