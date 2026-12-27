@@ -372,6 +372,7 @@ export class Game implements Env {
         add(s.larder, s.plots[p.id]!.crop!, 2);
         s.plots[p.id] = { crop: null, growth: 0 };
       }
+      if (!ripe.length) add(s.larder, s.found.find(isTuber) ?? 'amarilla', full('helpful-llama') ? 4 : 1);
     }
     s.day++;
     s.hour = 5.35;

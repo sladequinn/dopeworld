@@ -265,8 +265,7 @@ export class Service {
       const full = v.nth >= (v.def.blessingVisit ?? 1);
       env.ui.toast(full ? `${v.def.name} has left you something: ${BLESSINGS[b.id]!.name.toLowerCase()}. ${b.description}` : `${v.def.name} left a little something. Look around in the morning.`, 7);
     }
-    if (v.plate) this.root.remove(v.plate);
-    v.plate = null;
+    this.clearPlate(v);
     await v.g.stand();
     if (v.spot.kind === 'stool') await this.go(v, { x: v.spot.pos.x, z: v.spot.pos.z + 1.7 });
     if (v.def.kind === 'traveler') for (const w of this.path(v.g.root.position, { x: STAIRS[2]!.x, z: STAIRS[2]!.zTop + 0.6 })) await this.go(v, w);
@@ -278,10 +277,17 @@ export class Service {
     if (this.quiet) env.ui.toast('The last guest has gone back into the fog. Rest whenever you like.', 7);
   }
 
+  private clearPlate(v: Visit) {
+    if (!v.plate) return;
+    this.root.remove(v.plate);
+    v.plate.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    v.plate = null;
+  }
+
   clear() {
     for (const v of this.visits) {
       this.root.remove(v.g.root);
-      if (v.plate) this.root.remove(v.plate);
+      this.clearPlate(v);
       WALKERS.splice(WALKERS.indexOf(v.body), 1);
       v.g.dispose();
     }
@@ -312,7 +318,7 @@ export class Service {
       v.body.x = v.g.root.position.x;
       v.body.y = v.g.root.position.y;
       v.body.z = v.g.root.position.z;
-      if (v.plate && v.phase === 'eating' && Math.random() < dt * 5) this.env.par.emit({ pos: v.plate.position.clone().add(new THREE.Vector3(0, 0.1, 0)), spread: 0.06, size: 0.09, grow: 0.16, life: 1.6, alpha: 0.16, vel: new THREE.Vector3(0, 0.25, 0) });
+      if (v.plate && v.phase === 'eating' && Math.random() < dt * 5) this.env.par.emit({ pos: v.plate.position.clone().add(new THREE.Vector3(0, 0.1, 0)), spread: 0.06, size: 0.09, grow: 0.16, life: 1.8, alpha: 0.24, color: new THREE.Color(1 + this.env.night * 5.5, 1 + this.env.night * 3.2, 1 + this.env.night * 0.5), vel: new THREE.Vector3(0, 0.25, 0) });
     }
   }
 }

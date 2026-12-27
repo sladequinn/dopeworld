@@ -41,7 +41,7 @@ async function boot() {
   let last = performance.now();
   const loop = (now: number) => {
     requestAnimationFrame(loop);
-    const real = (now - last) / 1000;
+    const real = Math.max(0, now - last) / 1000;
     last = now;
     if (dbg.manual) return;
     // Slow frames are split so walking and particles stay correct on modest machines.

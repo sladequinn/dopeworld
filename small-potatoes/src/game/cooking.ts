@@ -410,7 +410,7 @@ export class Cooking implements Activity {
         const q = 0.115;
         spoon.position.set(POT.x + Math.cos(ang) * q, POT.y - 0.03, POT.z + Math.sin(ang) * q);
         spoon.rotation.set(Math.sin(ang) * 0.24 - 0.1, -ang, -Math.cos(ang) * 0.24);
-        if (Math.random() < dt * (3 + k * 9)) env.par.emit({ pos: POT.clone(), spread: 0.13, size: 0.12, grow: 0.2, life: 2.2, alpha: 0.3 + k * 0.14, color: this.steam, vel: new THREE.Vector3(0, 0.34, 0.03) });
+        if (Math.random() < dt * (3 + k * 9)) env.par.emit({ pos: POT.clone(), spread: 0.13, size: 0.12, grow: 0.2, life: 2.2, alpha: 0.24 + k * 0.12, color: this.steam, vel: new THREE.Vector3(0, 0.34, 0.03) });
         if (k >= 1 && !end) {
           end = 0.001;
           env.play('pluck');
@@ -647,6 +647,7 @@ export class Cooking implements Activity {
   dispose() {
     this.step?.dispose();
     this.env.scene.remove(this.root);
+    this.root.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.env.accent.intensity = 0;
     this.env.cook.root.visible = true;
     this.env.ui.tool(null);
