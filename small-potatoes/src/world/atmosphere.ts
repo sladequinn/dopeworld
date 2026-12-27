@@ -125,7 +125,10 @@ vec3 lanternLight(vec3 wp, vec3 n, vec3 v) {
   float d2 = dot(L, L);
   L /= sqrt(d2 + 0.0001);
   float ndl = clamp(dot(n, L) * 0.72 + 0.28, 0.0, 1.0);
-  return uAtmo[7].rgb * uAtmo[7].w * lf.b * ndl / (0.55 + d2 * 0.42);
+  // Overlapping lanterns pool softly instead of adding up to white.
+  float e = lf.b * ndl / (0.7 + d2 * 0.42);
+  e /= 1.0 + e * 1.5;
+  return mix(uAtmo[7].rgb, vec3(1.0, 0.62, 0.3), e * 0.7) * uAtmo[7].w * e;
 }
 `;
 

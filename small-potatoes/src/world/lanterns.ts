@@ -274,9 +274,9 @@ export class Lanterns {
     }
     const flick = 0.94 + 0.05 * Math.sin(time * 6.3) * Math.sin(time * 2.7) + 0.03 * Math.sin(time * 13.7);
     const k = (0.35 + smooth(0, 1, night) * 0.65) * flick * (1 + this.rich * 0.45);
-    setSlot(Slot.Lamp, 1.0, 0.5 + this.rich * 0.03, 0.175 + this.rich * 0.03, 5.2 * k);
+    setSlot(Slot.Lamp, 1.0, 0.5 + this.rich * 0.03, 0.175 + this.rich * 0.03, 7.2 * k);
     this.flame.uniforms.uTime!.value = time;
-    this.halo.uniforms.uHalo!.value = (0.1 + night * 0.24) * (1 + this.rich * 0.5);
+    this.halo.uniforms.uHalo!.value = (0.08 + night * 0.15) * (1 + this.rich * 0.5);
   }
 
   /** Warm bloom in the fog around the kitchen and its oven. */

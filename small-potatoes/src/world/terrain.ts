@@ -26,7 +26,8 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         vec4 b = texture2D(uNoise, vP.xz * 0.043 + 0.3);
         vec4 c = texture2D(uNoise, vP.xz * 0.9);
         vec4 fl = texture2D(uNoise, vP.xz * 0.115 + a.r * 0.012);
-        vec3 grass = mix(vec3(0.075, 0.155, 0.032), vec3(0.20, 0.285, 0.065), a.r * 0.6 + c.b * 0.5);
+        vec4 bl = texture2D(uNoise, vP.xz * vec2(3.1, 1.3) + a.rg * 0.2);
+        vec3 grass = mix(vec3(0.062, 0.14, 0.03), vec3(0.205, 0.30, 0.07), a.r * 0.45 + c.b * 0.3 + bl.b * 0.42 - 0.06);
         grass = mix(grass, vec3(0.40, 0.36, 0.13), smoothstep(0.52, 0.78, b.r) * 0.6);
         grass = mix(grass, vec3(0.045, 0.13, 0.05), smoothstep(0.55, 0.8, b.b) * 0.4);
         vec3 soil = mix(vec3(0.125, 0.062, 0.032), vec3(0.32, 0.185, 0.095), c.b * 0.55 + a.b * 0.45);
@@ -41,7 +42,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         vec3 col = mix(grass, rock, rw);
         col = mix(col, flag, pw);
         col = mix(col, soil, sw);
-        gH = mix(c.b * 0.8 + a.r * 0.5, c.b * 0.25 + gap * 1.1, pw);
+        gH = mix(c.b * 0.28 + a.r * 0.45, c.b * 0.25 + gap * 1.1, pw);
         gH = mix(gH, c.b * 1.3 + a.b * 0.6, sw);
         #ifdef USE_FOG
         float wet = uAtmo[8].x * max(sw, pw * 0.8 + 0.1);

@@ -26,14 +26,14 @@ interface Key {
 }
 
 const NIGHT: Omit<Key, 'h'> = {
-  top: 0x070a24, mid: 0x141a4a, hor: 0x2b3170, sun: 0x8fa4ff, sunI: 0.95, sky: 0x3d4b9e, gnd: 0x1a1838, hemi: 1.15,
-  far: 0x232a66, farD: 0.0062, mist: 0x2c3377, mistD: 0.036, mistTop: 1.6, fall: 3.6, roll: 1.5, glowI: 0.05, exp: 1.18,
-  cloudLit: 0x5560ac, cloudShade: 0x1b2054,
+  top: 0x070b22, mid: 0x151d46, hor: 0x2f3a6e, sun: 0xa9bcff, sunI: 1.5, sky: 0x46589c, gnd: 0x1d1b36, hemi: 1.1,
+  far: 0x252f62, farD: 0.0062, mist: 0x323d74, mistD: 0.036, mistTop: 1.6, fall: 3.6, roll: 1.5, glowI: 0.05, exp: 1.18,
+  cloudLit: 0x6a78b4, cloudShade: 0x1c2450,
 };
 const DAY: Omit<Key, 'h'> = {
-  top: 0x2f7fc4, mid: 0x74bcd9, hor: 0xd3ebe8, sun: 0xfff0d2, sunI: 4.3, sky: 0xb4d9f2, gnd: 0x75663f, hemi: 1.75,
-  far: 0xb2d3dd, farD: 0.0016, mist: 0xdfecee, mistD: 0.03, mistTop: -9.5, fall: 1.7, roll: 0.5, glowI: 0.2, exp: 1.12,
-  cloudLit: 0xffffff, cloudShade: 0x9dbdd4,
+  top: 0x1f6fc0, mid: 0x5fb0dc, hor: 0xc4e6ec, sun: 0xfff0d2, sunI: 4.4, sky: 0xa8d2f4, gnd: 0x75663f, hemi: 1.75,
+  far: 0x9ccbe8, farD: 0.0014, mist: 0xdfecee, mistD: 0.03, mistTop: -9.5, fall: 1.7, roll: 0.5, glowI: 0.2, exp: 1.12,
+  cloudLit: 0xffffff, cloudShade: 0x86aed0,
 };
 const KEYS: Key[] = [
   { h: 0, ...NIGHT },
@@ -42,10 +42,10 @@ const KEYS: Key[] = [
   { h: 6.9, top: 0x3b86c9, mid: 0x8cc6dc, hor: 0xffe2b8, sun: 0xffd29a, sunI: 3.9, sky: 0xa9cdee, gnd: 0x7a6440, hemi: 1.6, far: 0xc4d3d8, farD: 0.0024, mist: 0xf0e6da, mistD: 0.03, mistTop: -7.6, fall: 2.2, roll: 0.9, glowI: 0.4, exp: 1.12, cloudLit: 0xfff1dc, cloudShade: 0x9cb4d2 },
   { h: 9, ...DAY },
   { h: 14.5, ...DAY },
-  { h: 16.8, top: 0x3a76b4, mid: 0x9cc0c8, hor: 0xffdfa6, sun: 0xffc983, sunI: 4.2, sky: 0xaac0da, gnd: 0x86663c, hemi: 1.55, far: 0xd6c7ac, farD: 0.0024, mist: 0xf2dcc0, mistD: 0.03, mistTop: -8.8, fall: 1.9, roll: 0.7, glowI: 0.45, exp: 1.12, cloudLit: 0xffecc6, cloudShade: 0xa6a9c6 },
-  { h: 17.9, top: 0x35508f, mid: 0xc08f98, hor: 0xffb060, sun: 0xff9b4c, sunI: 4.2, sky: 0x9a92c2, gnd: 0x72493a, hemi: 1.6, far: 0xd99a78, farD: 0.0034, mist: 0xd9a08c, mistD: 0.03, mistTop: -7, fall: 2.3, roll: 1.1, glowI: 0.6, exp: 1.15, cloudLit: 0xffbd82, cloudShade: 0x7f6f9c },
-  { h: 18.5, top: 0x20306e, mid: 0x7d5f92, hor: 0xf4805a, sun: 0xff6a3c, sunI: 1.7, sky: 0x7470b4, gnd: 0x4d3344, hemi: 1.5, far: 0x8f6690, farD: 0.0046, mist: 0x7d68a0, mistD: 0.032, mistTop: -4.4, fall: 2.8, roll: 1.4, glowI: 0.7, exp: 1.08, cloudLit: 0xd98a8c, cloudShade: 0x4c4682 },
-  { h: 19.2, top: 0x101a4a, mid: 0x39397c, hor: 0x82568a, sun: 0x8f8fe0, sunI: 0.16, sky: 0x4e53a4, gnd: 0x2a2145, hemi: 1.3, far: 0x3b3a7e, farD: 0.0056, mist: 0x3f3f86, mistD: 0.035, mistTop: -1, fall: 3.3, roll: 1.6, glowI: 0.2, exp: 1.14, cloudLit: 0x7a68a6, cloudShade: 0x2b2c68 },
+  { h: 16.8, top: 0x2f70b8, mid: 0x86b8d0, hor: 0xffdca8, sun: 0xffcf8e, sunI: 4.4, sky: 0x9fbdea, gnd: 0x7a6242, hemi: 1.5, far: 0xbcc4cc, farD: 0.0024, mist: 0xf2dcc0, mistD: 0.03, mistTop: -8.8, fall: 1.9, roll: 0.7, glowI: 0.45, exp: 1.12, cloudLit: 0xffecc6, cloudShade: 0xa6a9c6 },
+  { h: 17.9, top: 0x2f4f9c, mid: 0x9d8fb8, hor: 0xffb56e, sun: 0xffa75a, sunI: 4.4, sky: 0x8093dc, gnd: 0x5f4650, hemi: 1.6, far: 0xc394a0, farD: 0.0034, mist: 0xd3a3a4, mistD: 0.03, mistTop: -7, fall: 2.3, roll: 1.1, glowI: 0.6, exp: 1.15, cloudLit: 0xffbd82, cloudShade: 0x7f6f9c },
+  { h: 18.5, top: 0x20306e, mid: 0x7d5f92, hor: 0xf4805a, sun: 0xff7a48, sunI: 2.3, sky: 0x7084d2, gnd: 0x4d3a4c, hemi: 1.75, far: 0x86699c, farD: 0.0046, mist: 0x7d68a0, mistD: 0.032, mistTop: -4.4, fall: 2.8, roll: 1.4, glowI: 0.7, exp: 1.22, cloudLit: 0xd98a8c, cloudShade: 0x4c4682 },
+  { h: 19.2, top: 0x101a4a, mid: 0x39397c, hor: 0x82568a, sun: 0x8f8fe0, sunI: 0.3, sky: 0x5563ae, gnd: 0x2a2648, hemi: 1.45, far: 0x3b3a7e, farD: 0.0056, mist: 0x3f3f86, mistD: 0.035, mistTop: -1, fall: 3.3, roll: 1.6, glowI: 0.2, exp: 1.14, cloudLit: 0x7a68a6, cloudShade: 0x2b2c68 },
   { h: 20.4, ...NIGHT },
   { h: 24, ...NIGHT },
 ];

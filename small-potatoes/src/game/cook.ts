@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, noise2, TAU } from '../core/math';
-import { at, beam, blob, lathe, merge, paint, softBox } from '../world/geo';
+import { at, beam, blob, lathe as turn, merge, paint, softBox } from '../world/geo';
 import { surf, TEXTILE, textileTexture } from '../world/materials';
 
 export type Pose = 'free' | 'kneel' | 'carry' | 'sit' | 'work' | 'cheer' | 'pet';
 
-const SKIN = 0xb5734a;
+const SKIN = 0xbd7a4e;
+/** Garment profiles read top to bottom; the lathe wants them the other way up. */
+const lathe = (p: [number, number][], seg: number) => turn([...p].reverse(), seg);
 const HAIR = 0x1d1416;
 
 /** The player: a small, sturdy cook in a montera hat, with a carrying cloth that fills as you harvest. */
@@ -108,22 +110,22 @@ export class Cook {
     const headY = 0.2;
     mesh(at(face, 0, headY, 0.01), skin, this.head);
     mesh(at(blob(0.026, 2, 0.04), 0, headY - 0.025, 0.192, 0, 0, 0, [0.95, 0.85, 0.8]), skin, this.head);
-    const blush = new THREE.MeshStandardMaterial({ color: 0xd05f45, roughness: 0.8, transparent: true, opacity: 0.55 });
+    const blush = new THREE.MeshStandardMaterial({ color: 0xd8563f, roughness: 0.8, transparent: true, opacity: 0.6 });
     const ink = new THREE.MeshStandardMaterial({ color: 0x160d0e, roughness: 0.25 });
     for (const s of [-1, 1]) {
-      mesh(at(new THREE.SphereGeometry(0.021, 12, 10), s * 0.068, headY + 0.012, 0.168, 0, 0, 0, [0.85, 1.2, 0.5]), ink, this.head).castShadow = false;
-      mesh(at(new THREE.SphereGeometry(0.0055, 6, 6), s * 0.068 + 0.007, headY + 0.021, 0.178), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x777777 }), this.head).castShadow = false;
-      const lid = mesh(at(new THREE.SphereGeometry(0.025, 10, 8), 0, 0, 0, 0, 0, 0, [1, 1.05, 0.55]), skin, this.head);
-      lid.position.set(s * 0.068, headY + 0.012, 0.171);
+      mesh(at(new THREE.SphereGeometry(0.026, 16, 12), s * 0.07, headY + 0.008, 0.166, 0, 0, 0, [0.86, 1.28, 0.5]), ink, this.head).castShadow = false;
+      mesh(at(new THREE.SphereGeometry(0.0075, 8, 8), s * 0.07 + 0.008, headY + 0.02, 0.1785), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x777777 }), this.head).castShadow = false;
+      const lid = mesh(at(new THREE.SphereGeometry(0.03, 10, 8), 0, 0, 0, 0, 0, 0, [1, 1.2, 0.55]), skin, this.head);
+      lid.position.set(s * 0.07, headY + 0.008, 0.169);
       lid.visible = false;
       lid.castShadow = false;
       this.lids.push(lid);
       mesh(at(new THREE.SphereGeometry(0.034, 10, 8), s * 0.108, headY - 0.045, 0.14, s * 0.6, 0, 0, [1, 0.75, 0.3]), blush, this.head).castShadow = false;
-      mesh(paint(beam(new THREE.Vector3(s * 0.045, headY + 0.056, 0.177), new THREE.Vector3(s * 0.095, headY + 0.052, 0.16), 0.0065, 0.004, { sides: 5 }), HAIR), plain, this.head);
+      mesh(paint(beam(new THREE.Vector3(s * 0.046, headY + 0.066, 0.174), new THREE.Vector3(s * 0.098, headY + 0.056, 0.155), 0.006, 0.0035, { sides: 5 }), HAIR), plain, this.head);
       mesh(at(new THREE.SphereGeometry(0.036, 10, 8), s * 0.186, headY - 0.01, 0.0, 0, 0, 0, [0.5, 1, 0.8]), skin, this.head);
     }
-    const smile = new THREE.TorusGeometry(0.03, 0.0052, 6, 14, Math.PI * 0.8);
-    mesh(at(smile, 0, headY - 0.058, 0.177, 0, 0.2, Math.PI + Math.PI * 0.1), new THREE.MeshStandardMaterial({ color: 0x7a2f2a, roughness: 0.6 }), this.head).castShadow = false;
+    const smile = new THREE.TorusGeometry(0.038, 0.0055, 6, 18, Math.PI * 0.72);
+    mesh(at(smile, 0, headY - 0.05, 0.181, 0, 0.16, Math.PI + Math.PI * 0.14), new THREE.MeshStandardMaterial({ color: 0x7a2f2a, roughness: 0.6 }), this.head).castShadow = false;
 
     const hair = new THREE.SphereGeometry(0.196, 26, 18, 0, TAU, 0, Math.PI * 0.62);
     const hp = hair.attributes.position!;

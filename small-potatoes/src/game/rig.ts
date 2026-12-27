@@ -12,8 +12,8 @@ export interface Shot {
 /** Third-person follow camera with smooth hand-overs to authored shots. */
 export class Rig {
   yaw = 0.25;
-  pitch = 0.32;
-  dist = 6.6;
+  pitch = 0.36;
+  dist = 7;
   readonly camera = new THREE.PerspectiveCamera(44, 1, 0.08, 900);
   private focus = new THREE.Vector3();
   private shot: Shot | null = null;
@@ -21,7 +21,7 @@ export class Rig {
   private t = 1;
   private len = 1;
   private idle = 9;
-  private shownDist = 6.6;
+  private shownDist = 7;
   private lookNow = new THREE.Vector3();
   private sway = 0;
 

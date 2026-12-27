@@ -190,7 +190,7 @@ export class Game implements Env {
       this.kitchen.heat = this.state.phase === 'day' ? 0 : 1;
       if (!this.state.hints.length) {
         this.hint('walk', 'Walk with W A S D or the arrow keys. Drag to look around.');
-        this.later(9, () => this.hint('dig', 'Something is ready under those leaves. Walk up to a plant and press E.'));
+        this.later(9, () => !this.activity && !this.state.found.some(isTuber) && this.hint('dig', 'Something is ready under those leaves. Walk up to a plant and press E.'));
       }
     });
   }

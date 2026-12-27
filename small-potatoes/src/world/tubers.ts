@@ -3,7 +3,7 @@ import { clamp, noise2, rng, smooth, TAU } from '../core/math';
 import { TUBERS, type Tuber } from '../content';
 import { surf } from './materials';
 
-export const skinMat = surf({ kind: 'tuber', color: 0xffffff, vertexColors: true, space: 'object', scale: 5, bump: 0.55, roughness: 0.68 });
+export const skinMat = surf({ kind: 'tuber', color: 0xffffff, vertexColors: true, space: 'object', scale: 5, bump: 0.16, roughness: 0.68 });
 const seedOf = (t: Tuber) => TUBERS.indexOf(t) * 13 + 7;
 
 function radius(t: Tuber, u: number, a: number, seed: number): { y: number; z: number; dent: number } {
@@ -221,7 +221,7 @@ export function faceMat(t: Tuber): THREE.MeshStandardMaterial {
     const tex = new THREE.CanvasTexture(drawFace(t));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
-    m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42 });
+    m = new THREE.MeshStandardMaterial({ map: tex, color: 0xb4b0aa, roughness: 0.5 });
     faceCache.set(t.id, m);
   }
   return m;

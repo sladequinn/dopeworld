@@ -3,7 +3,7 @@ import { fbm, noise2, pick, rng, TAU } from '../core/math';
 import { at, beam, blob, Builder, merge, paint, softBox } from './geo';
 import { bedMask, CHANNEL_X, groundAt, halfWidth, KITCHEN, LEVELS, OBSTACLES, onDeck, pathDistance, sAt, SPRING, SPRING_Y, wildness, zAt } from './layout';
 import { noiseTex, surf, TEXTILE, textileTexture } from './materials';
-import { grassTuft, leaf, leafMat, plantGeo, quenua } from './plants';
+import { flowerClump, grassTuft, leaf, leafMat, plantGeo, quenua } from './plants';
 
 /** Grass, trees, wildflowers and shrines. */
 export class Scenery {
@@ -34,7 +34,7 @@ export class Scenery {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const mat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.55, roughness: 0.9, scale: 0.7 });
-    for (const [tall, count] of [[false, 11000], [true, 1500]] as const) {
+    for (const [tall, count] of [[false, 21000], [true, 1700]] as const) {
       const geo = grassTuft(tall ? 5 : 3, tall);
       const mesh = new THREE.InstancedMesh(geo, mat, count);
       let n = 0;
@@ -126,9 +126,9 @@ export class Scenery {
 
   private buildWildflowers(): THREE.InstancedMesh {
     const r = rng(71);
-    const g = plantGeo('daisy', '#6f9a4a', '#ffffff', 8, true);
+    const g = flowerClump(8);
     const mat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.3 });
-    const n = 420;
+    const n = 900;
     const m = new THREE.InstancedMesh(g, mat, n);
     const q = new THREE.Quaternion();
     const pal = [0xff7fb4, 0xffd35a, 0xffffff, 0xb58cff, 0xff9a6a].map((c) => new THREE.Color(c));
@@ -144,7 +144,7 @@ export class Scenery {
       m.setColorAt(i, pick(r, pal));
       i++;
     }
-    m.count = 46;
+    m.count = 120;
     m.receiveShadow = true;
     m.frustumCulled = false;
     this.root.add(m);
@@ -154,7 +154,7 @@ export class Scenery {
   /** 0 = a few wildflowers, 1 = every terrace in flower. */
   setBloom(v: number) {
     this.bloomAmt = v;
-    this.bloomMesh.count = Math.round(46 + this.bloomAmt * 374);
+    this.bloomMesh.count = Math.round(120 + this.bloomAmt * 780);
   }
 
   /** Stone offering cairn at the top of the ridge, with weavings tied to a pole. */

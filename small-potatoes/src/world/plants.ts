@@ -236,12 +236,12 @@ export function grassTuft(seed: number, tall: boolean): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
-  const n = tall ? 13 : 7;
+  const n = tall ? 11 : 6;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + r();
-    const h = tall ? 0.42 + r() * 0.3 : 0.1 + r() * 0.13;
-    const lean = tall ? 0.24 + r() * 0.2 : 0.05 + r() * 0.07;
-    const w = tall ? 0.012 : 0.013;
+    const h = tall ? 0.24 + r() * 0.2 : 0.055 + r() * 0.085;
+    const lean = tall ? 0.11 + r() * 0.13 : 0.03 + r() * 0.05;
+    const w = tall ? 0.0075 : 0.008;
     const bx = Math.cos(a) * (tall ? 0.05 : 0.07) * r();
     const bz = Math.sin(a) * (tall ? 0.05 : 0.07) * r();
     const dx = Math.cos(a);
@@ -264,4 +264,41 @@ export function grassTuft(seed: number, tall: boolean): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
+}
+
+/** A small clump of open five-petalled flowers, cheap enough to cover every terrace. */
+export function flowerClump(seed: number): THREE.BufferGeometry {
+  const r = rng(seed);
+  const parts: THREE.BufferGeometry[] = [grassTuft(seed, false).scale(1.2, 1.3, 1.2)];
+  const green = new THREE.Color(0x5d8a34);
+  {
+    const c = parts[0]!.attributes.color!;
+    for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * green.r, c.getY(i) * green.g, c.getZ(i) * green.b);
+  }
+  for (let k = 0; k < 5; k++) {
+    const a = r() * TAU;
+    const q = r() * 0.13;
+    const h = 0.14 + r() * 0.13;
+    const x = Math.cos(a) * q;
+    const z = Math.sin(a) * q;
+    const pos: number[] = [];
+    const col: number[] = [];
+    const tri = (p: number[][], c: number[]) => p.forEach((v) => { pos.push(...v); col.push(...c); });
+    tri([[x - 0.004, 0, z], [x + 0.004, 0, z], [x, h, z]], [0.1, 0.2, 0.04]);
+    const R = 0.026 + r() * 0.012;
+    const t = r() * TAU;
+    for (let i = 0; i < 5; i++) {
+      const b = t + (i / 5) * TAU;
+      const p = (d: number, o: number, y: number) => [x + Math.cos(b + o) * d, h + y, z + Math.sin(b + o) * d];
+      tri([[x, h, z], p(R * 0.8, 0.5, R * 0.3), p(R * 1.25, 0, R * 0.25)], [1, 1, 1]);
+      tri([[x, h, z], p(R * 1.25, 0, R * 0.25), p(R * 0.8, -0.5, R * 0.3)], [0.86, 0.86, 0.86]);
+    }
+    for (let i = 0; i < 4; i++) tri([[x, h + 0.008, z], [x + Math.cos(i * 1.57 + 1.57) * R * 0.32, h + 0.006, z + Math.sin(i * 1.57 + 1.57) * R * 0.32], [x + Math.cos(i * 1.57) * R * 0.32, h + 0.006, z + Math.sin(i * 1.57) * R * 0.32]], [0.9, 0.5, 0.05]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    parts.push(g);
+  }
+  return merge(parts);
 }

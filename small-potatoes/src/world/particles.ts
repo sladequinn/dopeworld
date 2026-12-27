@@ -19,8 +19,9 @@ void main() {
   if (r <= 0.0) discard;
   float a;
   if (vLook.z < 0.5) { float n = texture2D(uNoise, vUv * 0.30 + vLook.w).r; a = smoothstep(0.25, 0.95, n * 0.7 + r * 0.55) * r; }
+  else if (vLook.z < 1.5) { float n = texture2D(uNoise, vUv * 0.22 + vLook.w * 7.0).r; a = smoothstep(0.42, 0.5, r * 0.75 + n * 0.55); }
   else a = smoothstep(0.0, 0.5, r);
-  vec3 c = vTint * (vLook.z > 1.5 ? vec3(1.0) : uLight);
+  vec3 c = vTint * (vLook.z > 1.5 ? vec3(1.0) : vLook.z > 0.5 ? uLight * (0.9 + (vUv.y - 0.5) * 1.1) : uLight);
   if (vLook.z < 1.5) c = atmoApply(c, vW, cameraPosition);
   gl_FragColor = vec4(c, a * vLook.x);
 }`;

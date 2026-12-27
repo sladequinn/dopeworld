@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, damp, easeOutBack, noise2, rng, smooth, TAU } from '../core/math';
 import { tuber, type Tuber } from '../content';
 import { type PlotPos, sAt } from '../world/layout';
+import { blob, paint } from '../world/geo';
 import { surf } from '../world/materials';
 import { CROP_PLANTS, leafMat, plantGeo } from '../world/plants';
 import { bedSurface, digHole } from '../world/terrain';
@@ -13,7 +14,8 @@ import { levelNames } from '../ui/ui';
 const RINGS = 30;
 const SEGS = 60;
 const R = 0.62;
-const soilMat = surf({ kind: 'soil', color: 0xffffff, vertexColors: true, scale: 1.9, bump: 2.6 });
+const soilMat = surf({ kind: 'soil', color: 0xffffff, vertexColors: true, scale: 2.6, bump: 0.55 });
+const CLODS = 420;
 
 interface Buried {
   mesh: THREE.Mesh;
@@ -55,6 +57,9 @@ export class Dig implements Activity {
   private c = new THREE.Vector3();
   private strokes = 0;
   private shot: { pos: THREE.Vector3; look: THREE.Vector3; fov: number };
+  private clods: THREE.InstancedMesh;
+  private bits: { x: number; z: number; s: number; h: number; v: number; vx: number; vz: number; r: number }[] = [];
+  private tug: Buried | null = null;
   private keyStroke: { t: number; a: number; at: THREE.Vector3 } | null = null;
 
   constructor(private env: Env, private plot: PlotPos, private done: (got: number, id: string) => void) {
@@ -103,6 +108,17 @@ export class Dig implements Activity {
     this.soil.receiveShadow = this.soil.castShadow = true;
     this.root.position.copy(this.c);
     this.root.add(this.soil);
+    this.clods = new THREE.InstancedMesh(paint(blob(1, 1, 0.5, 1.1, 5), 0xffffff, 0), soilMat, CLODS);
+    this.clods.castShadow = this.clods.receiveShadow = true;
+    this.clods.frustumCulled = false;
+    const tint = new THREE.Color();
+    for (let i = 0; i < CLODS; i++) {
+      const a = r() * TAU;
+      const q = Math.sqrt(r()) * (R - 0.05);
+      this.bits.push({ x: Math.cos(a) * q, z: Math.sin(a) * q, s: 0.006 + r() ** 3 * 0.026, h: 0, v: 0, vx: 0, vz: 0, r: r() * 6 });
+      this.clods.setColorAt(i, tint.setRGB(0.21, 0.112, 0.058).multiplyScalar(0.55 + r() * 0.75));
+    }
+    this.root.add(this.clods);
     this.writeSoil();
 
     const look = CROP_PLANTS.find((c) => c.id === def.id)!;
@@ -119,7 +135,7 @@ export class Dig implements Activity {
       const s = giant ? 2.4 : 0.86 + r() * 0.34;
       m.scale.setScalar(s);
       m.rotation.set(r() * 0.8 - 0.4, r() * TAU, r() * 0.5 - 0.25);
-      const top = 0.085 - r() * 0.03;
+      const top = 0.125 - r() * 0.03;
       m.position.set(Math.cos(a) * q, top - def.shape.h * 0.5 * s, Math.sin(a) * q * 0.9 + 0.03);
       this.root.add(m);
       this.tubers.push({ mesh: m, home: m.position.clone(), top, bare: 0, pull: 0, state: 'buried', vel: new THREE.Vector3(), t: 0, jig: 0 });
@@ -127,9 +143,9 @@ export class Dig implements Activity {
     env.scene.add(this.root);
     this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(plot.y + 0.16));
 
-    this.shot = { pos: this.c.clone().add(new THREE.Vector3(0.22, 1.32, 1.02)), look: this.c.clone().add(new THREE.Vector3(-0.02, 0.14, -0.02)), fov: 40 };
+    this.shot = { pos: this.c.clone().add(new THREE.Vector3(0.16, 1.66, 1.16)), look: this.c.clone().add(new THREE.Vector3(-0.03, 0.1, -0.03)), fov: 40 };
     env.rig.to(this.shot, 1.15);
-    env.cook.root.position.set(plot.x - 0.66, plot.y + 0.06, plot.z - 0.2);
+    env.cook.root.position.set(plot.x - 0.9, plot.y + 0.06, plot.z - 0.24);
     env.cook.root.rotation.y = Math.PI / 2 - 0.25;
     env.cook.pose = 'kneel';
   }
@@ -139,7 +155,7 @@ export class Dig implements Activity {
     const c = this.soil.geometry.attributes.color as THREE.BufferAttribute;
     for (let k = 0; k < this.hgt.length; k++) {
       let y = this.hgt[k]!;
-      const t = this.current?.state === 'buried' ? this.current : this.held;
+      const t = this.tug ?? this.held;
       if (t && t.pull > 0) {
         const d = Math.hypot(this.px[k]! - t.home.x, this.pz[k]! - t.home.z);
         y += Math.exp(-((d / 0.13) ** 2)) * t.pull * 0.035;
@@ -147,10 +163,39 @@ export class Dig implements Activity {
       p.setXYZ(k, this.px[k]!, y, this.pz[k]!);
       const f = this.fresh[k]!;
       const v = 0.92 + noise2(this.px[k]! * 22 + 9, this.pz[k]! * 22 + 9, 3) * 0.3;
-      c.setXYZ(k, (0.27 - f * 0.1) * v, (0.15 - f * 0.065) * v, (0.078 - f * 0.035) * v);
+      c.setXYZ(k, (0.215 - f * 0.085) * v, (0.115 - f * 0.052) * v, (0.06 - f * 0.028) * v);
     }
     p.needsUpdate = c.needsUpdate = true;
     this.soil.geometry.computeVertexNormals();
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    this.bits.forEach((b, i) => {
+      m.compose(new THREE.Vector3(b.x, this.soilAt(b.x, b.z) + b.h + b.s * 0.25, b.z), q.setFromEuler(e.set(b.r + b.h * 9, b.r * 2, b.h * 7)), new THREE.Vector3(b.s, b.s * 0.75, b.s));
+      this.clods.setMatrixAt(i, m);
+    });
+    this.clods.instanceMatrix.needsUpdate = true;
+  }
+
+  private moveBits(dt: number) {
+    for (const b of this.bits) {
+      if (!b.v && !b.h) continue;
+      b.v -= 5.5 * dt;
+      b.h += b.v * dt;
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
+      const d = Math.hypot(b.x, b.z);
+      if (d > R - 0.03) {
+        b.x *= (R - 0.03) / d;
+        b.z *= (R - 0.03) / d;
+      }
+      if (b.h <= 0) {
+        b.h = 0;
+        b.v = b.v < -0.5 ? -b.v * 0.25 : 0;
+        b.vx *= 0.4;
+        b.vz *= 0.4;
+      }
+    }
   }
 
   /** One hand-width of loosened earth at (x, z), thrown along (dx, dz). */
@@ -163,7 +208,7 @@ export class Dig implements Activity {
       const ez = this.pz[k]! - z;
       const edge = smooth(R, R - 0.12, Math.hypot(this.px[k]!, this.pz[k]!));
       const near = Math.exp(-(ex * ex + ez * ez) / 0.0135) * edge;
-      const floor = this.base[k]! - 0.13;
+      const floor = this.base[k]! - 0.17;
       const cut = Math.min(Math.max(0, this.hgt[k]! - floor), near * power * 0.062);
       this.hgt[k]! -= cut * (0.75 + noise2(this.px[k]! * 30, this.pz[k]! * 30, this.strokes) * 0.5);
       this.fresh[k] = Math.min(1, this.fresh[k]! + near * power * 0.75);
@@ -173,9 +218,17 @@ export class Dig implements Activity {
       if (this.hgt[k]! < this.base[k]! + 0.2) this.hgt[k]! += pile * power * 0.02;
     }
     this.strokes++;
+    for (const b of this.bits) {
+      if (Math.hypot(b.x - x, b.z - z) > 0.13) continue;
+      const f = 0.3 + Math.random() * 0.9;
+      b.v = 0.35 + Math.random() * 0.9 * power;
+      b.h = Math.max(b.h, 0.001);
+      b.vx = ux * f * 0.55 + (Math.random() - 0.5) * 0.35;
+      b.vz = uz * f * 0.55 + (Math.random() - 0.5) * 0.35;
+    }
     const at = new THREE.Vector3(this.c.x + x, this.c.y + 0.2, this.c.z + z);
     this.env.par.burst(Math.round(5 + power * 6), () => ({
-      pos: at, spread: 0.06, size: 0.022 + Math.random() * 0.026, life: 1.1, kind: 1, alpha: 1, gravity: 5.2, floor: this.c.y + 0.12, color: Math.random() < 0.5 ? 0x5a3520 : 0x3a2114,
+      pos: at, spread: 0.06, size: 0.012 + Math.random() * 0.022, life: 1.1, kind: 1, alpha: 1, gravity: 5.2, floor: this.c.y + 0.12, color: Math.random() < 0.5 ? 0x8c5a38 : 0x6b4128,
       vel: new THREE.Vector3(ux * (0.35 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.4, 0.7 + Math.random() * 1.0, uz * (0.35 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.4),
     }));
     this.env.par.emit({ pos: at, spread: 0.08, size: 0.22, grow: 0.25, life: 0.9, alpha: 0.13, color: 0xb08a63, vel: new THREE.Vector3(ux * 0.2, 0.2, uz * 0.2) });
@@ -206,12 +259,22 @@ export class Dig implements Activity {
     this.held = null;
     t.vel.set((Math.random() - 0.5) * 0.4, 2.1, 0.25);
     const at = this.c.clone().add(t.home).setY(this.c.y + 0.16);
-    env.par.burst(26, () => ({ pos: at, spread: 0.08, size: 0.02 + Math.random() * 0.035, life: 1.3, kind: 1, alpha: 1, gravity: 5.6, floor: this.c.y + 0.13, color: Math.random() < 0.5 ? 0x5a3520 : 0x38200f, vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 1.5) }));
+    env.par.burst(26, () => ({ pos: at, spread: 0.08, size: 0.012 + Math.random() * 0.026, life: 1.3, kind: 1, alpha: 1, gravity: 5.6, floor: this.c.y + 0.13, color: Math.random() < 0.5 ? 0x8c5a38 : 0x6b4128, vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 1.5) }));
     env.par.burst(3, () => ({ pos: at, spread: 0.1, size: 0.35, grow: 0.5, life: 1.0, alpha: 0.16, color: 0xb08a63 }));
     env.play('pop');
+    for (const b of this.bits) {
+      const dx = b.x - t.home.x;
+      const dz = b.z - t.home.z;
+      const d = Math.hypot(dx, dz) || 0.01;
+      if (d > 0.24) continue;
+      b.h = 0.001;
+      b.v = 0.8 + Math.random() * 1.2;
+      b.vx = (dx / d) * (0.2 + Math.random() * 0.8);
+      b.vz = (dz / d) * (0.2 + Math.random() * 0.8);
+    }
     for (let k = 0; k < this.hgt.length; k++) {
       const d = Math.hypot(this.px[k]! - t.home.x, this.pz[k]! - t.home.z);
-      this.hgt[k]! = Math.max(this.base[k]! - 0.15, this.hgt[k]! - Math.exp(-((d / 0.09) ** 2)) * 0.06);
+      this.hgt[k]! = Math.max(this.base[k]! - 0.18, this.hgt[k]! - Math.exp(-((d / 0.09) ** 2)) * 0.06);
       this.hgt[k]! += Math.exp(-(((d - 0.16) / 0.05) ** 2)) * 0.016;
     }
   }
@@ -247,10 +310,10 @@ export class Dig implements Activity {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
     const wide = innerWidth > 860 ? -0.075 : 0;
-    const hold = cam.position.clone().addScaledVector(f, 0.68).addScaledVector(right, wide).addScaledVector(up, 0.015 + Math.sin(env.time * 1.4) * 0.004);
+    const hold = cam.position.clone().addScaledVector(f, 0.56).addScaledVector(right, wide).addScaledVector(up, 0.015 + Math.sin(env.time * 1.4) * 0.004);
     const inT = easeOutBack(clamp(rv.t / 0.75));
-    env.accent.position.copy(hold).addScaledVector(up, 0.4).addScaledVector(right, -0.35).addScaledVector(f, -0.25);
-    env.accent.intensity = damp(env.accent.intensity, 0.55, 5, dt);
+    env.accent.position.copy(hold).addScaledVector(up, 0.55).addScaledVector(right, -0.25).addScaledVector(f, -0.6);
+    env.accent.intensity = damp(env.accent.intensity, 0.5, 5, dt);
     env.accent.color.set(0xfff0d8);
     if (!rv.cut) {
       rv.spin += dt * (6.5 * Math.exp(-rv.t * 1.6) + 0.9);
@@ -333,18 +396,18 @@ export class Dig implements Activity {
         }
       }
     }
-    if (!this.reveal) env.accent.intensity = damp(env.accent.intensity, env.night * 0.7, 5, dt);
+    if (!this.reveal) env.accent.intensity = damp(env.accent.intensity, 0.9 + env.night * 0.5, 5, dt);
     if (!this.reveal) env.accent.position.copy(this.c).add(new THREE.Vector3(-0.5, 1.1, 0.5));
 
     for (const t of this.tubers) {
       if (t.state === 'buried') {
         const cover = this.soilAt(t.home.x, t.home.z) - t.top;
-        t.bare = clamp(1 - (cover + 0.012) / 0.13);
+        t.bare = clamp(1 - (cover + 0.095) / 0.16);
         t.jig = Math.max(0, t.jig - dt * 2.5);
         const w = t.jig * 0.07 + t.pull * 0.11;
         t.mesh.position.set(t.home.x + Math.sin(env.time * 38) * 0.004 * t.pull + (this.held === t ? this.heldX * 0.02 : 0), t.home.y + t.pull * 0.055, t.home.z);
         t.mesh.rotation.z += (Math.sin(env.time * 31) * w - t.mesh.rotation.z * 0.12) * 0.25;
-        if (this.held !== t) t.pull = Math.max(0, t.pull - dt * 0.9);
+        if (this.held !== t && this.tug !== t) t.pull = Math.max(0, t.pull - dt * 0.9);
       } else if (t.state === 'air') {
         t.t += dt;
         t.vel.y -= 5.6 * dt;
@@ -393,10 +456,10 @@ export class Dig implements Activity {
       if (this.held) {
         const t = this.held;
         const want = clamp((this.heldY - p.y) / (innerHeight * 0.2));
-        this.heldX = clamp((p.dx || 0) * 0.2, -1, 1);
+        this.heldX = clamp(p.dx * 0.2, -1, 1);
         if (Math.abs(p.dx) > 6) t.jig = 1;
         t.pull = damp(t.pull, want, 9, dt);
-        if (Math.random() < t.pull * dt * 26) env.par.emit({ pos: this.c.clone().add(t.home).setY(this.c.y + 0.16), spread: 0.07, size: 0.022, kind: 1, alpha: 1, life: 0.6, gravity: 4, color: 0x4a2a18, vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.7, (Math.random() - 0.5) * 0.5) });
+        if (Math.random() < t.pull * dt * 26) env.par.emit({ pos: this.c.clone().add(t.home).setY(this.c.y + 0.16), spread: 0.07, size: 0.022, kind: 1, alpha: 1, life: 0.6, gravity: 4, color: 0x7a4c30, vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.7, (Math.random() - 0.5) * 0.5) });
         if (t.pull > 0.9) this.popOut(t);
       } else if (p.down) {
         const at = this.ray.ray.intersectPlane(this.plane, new THREE.Vector3());
@@ -417,16 +480,21 @@ export class Dig implements Activity {
           }
         }
       }
-      if (inp.use('KeyE', 'Space', 'Enter') && !this.keyStroke) {
-        const target = left.find((t) => t.bare <= 0.62);
+      if (this.tug) {
+        const t = this.tug;
+        t.jig = 1;
+        t.pull = Math.min(1, t.pull + dt * 1.25);
+        if (Math.random() < dt * 14) env.par.emit({ pos: this.c.clone().add(t.home).setY(this.c.y + 0.16), spread: 0.07, size: 0.02, kind: 1, alpha: 1, life: 0.6, gravity: 4, color: 0x7a4c30, vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.7, (Math.random() - 0.5) * 0.5) });
+        if (t.pull > 0.95) {
+          this.tug = null;
+          this.popOut(t);
+        }
+      } else if (inp.use('KeyE', 'Space', 'Enter') && !this.keyStroke) {
+        const target = left.some((t) => t.bare > 0.62) ? undefined : left.reduce<Buried | undefined>((a, t) => (!a || t.bare > a.bare ? t : a), undefined);
         if (target) this.keyStroke = { t: 0, a: Math.random() * TAU, at: target.home };
         else if (left[0]) {
-          const t = (this.current = left[0]);
-          t.pull += 0.42;
-          t.jig = 1;
+          this.tug = left.reduce((a, t) => (t.bare > a.bare ? t : a));
           env.play('dig', { gain: 0.5 });
-          if (t.pull > 0.95) this.popOut(t);
-          else this.current = null;
         }
       }
       if (this.keyStroke) {
@@ -438,7 +506,7 @@ export class Dig implements Activity {
         if (k.t >= 1) this.keyStroke = null;
       }
       const allBare = left.length && bare.length === left.length;
-      if (bare.length) env.ui.tool({ title: this.held ? 'Almost…' : allBare ? 'Ease it free' : 'There’s something there', hint: 'Hold the tuber and pull up, or tap E', progress: this.held ? this.held.pull : loose });
+      if (bare.length) env.ui.tool({ title: this.held || this.tug ? 'Almost…' : allBare ? 'Ease it free' : 'There’s something there', hint: 'Hold the tuber and pull up, or tap E', progress: this.held?.pull ?? this.tug?.pull ?? loose });
       else env.ui.tool({ title: 'Loosen the soil', hint: 'Rub back and forth over the earth, or tap E', progress: loose });
     }
     this.plantTilt = damp(this.plantTilt, 0, 4, dt);
@@ -446,6 +514,7 @@ export class Dig implements Activity {
     this.plantGone = damp(this.plantGone, lean, 3.4, dt);
     this.plant.rotation.set(-this.plantGone * 1.35, 0.4, this.plantTilt);
     this.plant.position.set(this.plantTilt * 0.05 + this.plantGone * 0.16, 0.24 - this.plantGone * 0.02, -0.06 - this.plantGone * 0.34);
+    this.moveBits(dt);
     this.writeSoil();
     if (this.leaving >= 0) {
       this.leaving += dt;
@@ -500,8 +569,8 @@ export class Plant implements Activity {
     this.heap.scale.set(1.35, 0.12, 1.35);
     this.root.add(this.seed, this.heap);
     env.scene.add(this.root);
-    env.rig.to({ pos: new THREE.Vector3(plot.x + 0.5, plot.y + 1.3, plot.z + 1.55), look: new THREE.Vector3(plot.x - 0.1, plot.y + 0.2, plot.z), fov: 40 }, 0.9);
-    env.cook.root.position.set(plot.x - 0.6, plot.y + 0.06, plot.z - 0.1);
+    env.rig.to({ pos: new THREE.Vector3(plot.x + 0.3, plot.y + 1.6, plot.z + 1.75), look: new THREE.Vector3(plot.x - 0.16, plot.y + 0.3, plot.z - 0.05), fov: 42 }, 0.9);
+    env.cook.root.position.set(plot.x - 0.72, plot.y + 0.06, plot.z - 0.16);
     env.cook.root.rotation.y = Math.PI / 2;
     env.cook.pose = 'pet';
     this.surface = s;
@@ -522,7 +591,7 @@ export class Plant implements Activity {
         this.pats++;
         this.patAt = this.t;
         env.play('plant');
-        env.par.burst(9, () => ({ pos: this.root.position.clone().setY(this.plot.y + this.surface + 0.08), spread: 0.16, size: 0.02, kind: 1, alpha: 1, life: 0.6, gravity: 4, color: 0x4a2a18, vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6, (Math.random() - 0.5) * 0.8) }));
+        env.par.burst(9, () => ({ pos: this.root.position.clone().setY(this.plot.y + this.surface + 0.08), spread: 0.16, size: 0.02, kind: 1, alpha: 1, life: 0.6, gravity: 4, color: 0x7a4c30, vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, 0.6, (Math.random() - 0.5) * 0.8) }));
         if (this.pats >= 3) {
           this.end = 0;
           env.ui.tool(null);
