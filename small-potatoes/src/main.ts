@@ -6,7 +6,7 @@ installAtmosphere();
 /** Hooks for screenshots and testing: `__sp.manual = true` stops the clock, `__sp.advance(s)` steps it. */
 interface Debug {
   manual: boolean;
-  advance(seconds: number, step?: number): void;
+  advance(seconds: number, step?: number): Promise<void>;
   game: unknown;
 }
 
@@ -25,8 +25,12 @@ async function boot() {
   const dbg: Debug = {
     manual: false,
     game,
-    advance(seconds, step = 1 / 30) {
-      for (let t = 0; t < seconds - 1e-6; t += step) game.update(Math.min(step, seconds - t));
+    async advance(seconds, step = 1 / 30) {
+      for (let t = 0; t < seconds - 1e-6; t += step) {
+        game.update(Math.min(step, seconds - t));
+        // Animals and guests are driven by promises, which only settle between steps.
+        await new Promise((r) => queueMicrotask(() => queueMicrotask(() => r(0))));
+      }
       game.render();
     },
   };

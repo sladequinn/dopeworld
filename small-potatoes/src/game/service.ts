@@ -5,6 +5,7 @@ import type { WorldCtx } from '../types';
 import { K, KITCHEN, route, STAIRS } from '../world/layout';
 import { dishModel, recipeFrom } from './dishes';
 import type { Env } from './env';
+import { WALKERS, type Nav, type Walker } from './nav';
 import { owned, type GameState } from './state';
 
 type Phase = 'coming' | 'waiting' | 'ordered' | 'eating' | 'leaving';
@@ -17,6 +18,7 @@ interface Visit {
   order: string;
   line: string;
   plate: THREE.Object3D | null;
+  body: Walker;
 }
 interface Spot {
   kind: 'stool' | 'floor';
@@ -61,6 +63,8 @@ export class Service {
   private wait = 0;
   private opened = false;
   onServed?: () => void;
+  onArrive?: (at: THREE.Vector3) => void;
+  nav: Nav | null = null;
   ground: (x: number, z: number) => number = () => 0;
   busy: () => boolean = () => false;
 
@@ -118,15 +122,16 @@ export class Service {
     g.root.rotation.y = Math.PI;
     this.root.add(g.root);
     const line = def.orderLines[(nth - 1) % def.orderLines.length]!;
-    const v: Visit = { g, def, nth, spot, phase: 'coming', order: this.chooseOrder(def, nth, line), line, plate: null };
+    const v: Visit = { g, def, nth, spot, phase: 'coming', order: this.chooseOrder(def, nth, line), line, plate: null, body: { x: start.x, y: 0, z: start.z, r: Math.min(def.radius, 1.3) * 0.7 } };
+    WALKERS.push(v.body);
+    this.onArrive?.(g.root.position);
     this.visits.push(v);
     this.env.play(def.kind === 'spirit' ? 'spirit-arrive' : 'bell');
     this.env.ui.toast(def.kind === 'spirit' ? (nth > 1 ? `${def.name} is gathering on the steps.` : 'Something is gathering on the steps. It seems polite.') : nth > 1 ? `${def.name} is back.` : 'Boots on the steps. Someone has seen the light.');
     await g.arrive();
     const p = spot.pos;
-    const way = route(start, { x: 1.2, z: KITCHEN.z + 5.6 });
-    if (spot.kind === 'stool') way.push({ x: p.x, z: KITCHEN.z + 4 }, { x: p.x, z: p.z + 0.42 });
-    else way.push({ x: p.x, z: p.z });
+    const way: { x: number; z: number }[] = this.path(start, spot.kind === 'stool' ? { x: p.x, z: KITCHEN.z + 4 } : p);
+    if (spot.kind === 'stool') way.push({ x: p.x, z: p.z + 0.42 });
     for (const w of way) await this.go(v, w);
     if (!this.visits.includes(v)) return;
     if (spot.kind === 'stool') {
@@ -135,6 +140,9 @@ export class Service {
     } else void g.sit({ face: at(0, 0, 0.6) });
     v.phase = 'waiting';
     this.env.play('bell', { gain: 0.5 });
+  }
+  private path(a: { x: number; z: number }, b: { x: number; z: number }) {
+    return this.nav ? this.nav.path(a, b) : route(a, b);
   }
   private go(v: Visit, w: { x: number; z: number }) {
     return v.g.goTo(new THREE.Vector3(w.x, this.ground(w.x, w.z), w.z));
@@ -234,9 +242,10 @@ export class Service {
     v.plate = null;
     await v.g.stand();
     if (v.spot.kind === 'stool') await this.go(v, { x: v.spot.pos.x, z: v.spot.pos.z + 1.7 });
-    if (v.def.kind === 'traveler') for (const w of route({ x: 1.2, z: KITCHEN.z + 5.6 }, { x: 0, z: STAIRS[1]!.zTop - 1.2 }).slice(0, 2)) await this.go(v, w);
+    if (v.def.kind === 'traveler') for (const w of this.path(v.g.root.position, { x: STAIRS[2]!.x, z: STAIRS[2]!.zTop + 0.6 })) await this.go(v, w);
     await v.g.leave();
     v.g.dispose();
+    WALKERS.splice(WALKERS.indexOf(v.body), 1);
     this.root.remove(v.g.root);
     this.visits = this.visits.filter((q) => q !== v);
     if (this.quiet) env.ui.toast('The last guest has gone back into the fog. Rest whenever you like.', 7);
@@ -246,6 +255,7 @@ export class Service {
     for (const v of this.visits) {
       this.root.remove(v.g.root);
       if (v.plate) this.root.remove(v.plate);
+      WALKERS.splice(WALKERS.indexOf(v.body), 1);
       v.g.dispose();
     }
     for (const g of this.ready.values()) g.dispose();
@@ -272,6 +282,9 @@ export class Service {
     if (this.thanks.length && !this.env.ui.modal && !this.busy()) this.thanks.shift()!();
     for (const v of this.visits) {
       v.g.update(dt, ctx);
+      v.body.x = v.g.root.position.x;
+      v.body.y = v.g.root.position.y;
+      v.body.z = v.g.root.position.z;
       if (v.plate && v.phase === 'eating' && Math.random() < dt * 5) this.env.par.emit({ pos: v.plate.position.clone().add(new THREE.Vector3(0, 0.1, 0)), spread: 0.06, size: 0.09, grow: 0.16, life: 1.6, alpha: 0.16, vel: new THREE.Vector3(0, 0.25, 0) });
     }
   }

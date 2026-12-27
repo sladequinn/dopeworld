@@ -3,7 +3,7 @@ import type { Animal, AnimalEvent, AnimalKind, BehaviorOpts, WorldCtx } from './
 import type { Paint, Shape } from './sculpt';
 import { dress } from './sculpt';
 import type { CoatLook } from './material';
-import { coatMaterial, shellsFor } from './material';
+import { coatDetail, coatMaterial, shellsFor } from './material';
 import { Rig } from './rig';
 import { Rng, clamp, ease, lerp, wrapAngle } from './util';
 
@@ -19,6 +19,8 @@ export interface Species {
   /** Rough body size in metres, for level of detail and culling. */
   size: number;
   centre: number;
+  /** Body lengths at which the finer mesh takes over. */
+  nearBy?: number;
 }
 
 /** Eased numbers that behaviors aim and poses read. */
@@ -64,6 +66,7 @@ export abstract class Beast implements Animal {
   abstract readonly behaviors: readonly string[];
   behavior = 'idle';
   onEvent: ((event: AnimalEvent) => void) | null = null;
+  pathfinder: Animal['pathfinder'] = null;
 
   protected readonly rig: Rig;
   protected readonly mesh: THREE.SkinnedMesh;
@@ -200,7 +203,7 @@ export abstract class Beast implements Animal {
     this.locomote(this.dt);
     this.ch.step(this.dt);
     this.animate(this.dt);
-    this.mesh.geometry = this.geos[this.viewDist > this.spec.size * 5 ? 1 : 0]!;
+    this.mesh.geometry = this.geos[this.viewDist > this.spec.size * (this.spec.nearBy ?? 5) * coatDetail.reach ? 1 : 0]!;
   }
 
   dispose(): void {

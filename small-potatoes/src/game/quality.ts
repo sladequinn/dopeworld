@@ -2,6 +2,7 @@ import type { Post } from '../core/post';
 import type { Daylight } from '../world/daylight';
 import type { Scenery } from '../world/scenery';
 import type { Sky } from '../world/sky';
+import { coatDetail } from '../cast';
 import type { Quality } from './state';
 
 interface Tier {
@@ -11,13 +12,16 @@ interface Tier {
   shadow: number;
   grass: number;
   puffs: number;
+  /** Layers of animal fur, and how close the finer animal meshes appear. */
+  fur: number;
+  reach: number;
 }
 const TIERS: Tier[] = [
-  { dpr: 1, scale: 0.5, samples: 0, shadow: 1024, grass: 0.22, puffs: 0.35 },
-  { dpr: 1, scale: 0.7, samples: 0, shadow: 1024, grass: 0.35, puffs: 0.5 },
-  { dpr: 1, scale: 1, samples: 2, shadow: 1536, grass: 0.55, puffs: 0.7 },
-  { dpr: 1.25, scale: 1, samples: 4, shadow: 2048, grass: 0.8, puffs: 0.85 },
-  { dpr: 1.75, scale: 1, samples: 4, shadow: 2048, grass: 1, puffs: 1 },
+  { dpr: 1, scale: 0.5, samples: 0, shadow: 1024, grass: 0.22, puffs: 0.35, fur: 0, reach: 0.4 },
+  { dpr: 1, scale: 0.7, samples: 0, shadow: 1024, grass: 0.35, puffs: 0.5, fur: 0.2, reach: 0.6 },
+  { dpr: 1, scale: 1, samples: 2, shadow: 1536, grass: 0.55, puffs: 0.7, fur: 0.5, reach: 0.8 },
+  { dpr: 1.25, scale: 1, samples: 4, shadow: 2048, grass: 0.8, puffs: 0.85, fur: 0.8, reach: 1 },
+  { dpr: 1.75, scale: 1, samples: 4, shadow: 2048, grass: 1, puffs: 1, fur: 1, reach: 1.2 },
 ];
 const FIXED: Record<Exclude<Quality, 'auto'>, number> = { low: 1, medium: 2, high: 4 };
 
@@ -48,6 +52,9 @@ export class QualityControl {
     this.light.setShadowSize(t.shadow);
     this.scenery.setDensity(t.grass);
     this.sky.setPuffs(t.puffs);
+    coatDetail.fur = t.fur;
+    coatDetail.reach = t.reach;
+    coatDetail.hard.value = t.samples ? 0 : 1;
     this.resize();
   }
   resize() {

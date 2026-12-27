@@ -1,4 +1,5 @@
 import type { Animal, AnimalKind } from './types';
+export { coatDetail } from './material';
 import { Alpaca, Llama } from './camelid';
 import { Capybara } from './capybara';
 import { Condor } from './condor';

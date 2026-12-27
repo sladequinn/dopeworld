@@ -301,7 +301,7 @@ export class UI {
         return entry(n > 0, dot(g.kind === 'spirit' ? '#6d78c9' : '#c98a4a'), g.name, `${g.kind}, ${n} visit${n === 1 ? '' : 's'}`, g.story.length ? g.story.slice(0, n).join(' ') : g.intro, 'Someone out in the fog.');
       })));
     } else {
-      page.append(h('div', 'grid', ...Object.entries(BLESSINGS).map(([id, b]) => entry(s.blessingsSeen.includes(id), dot('#e2b04c'), b.name, s.active.includes(id) ? 'with you today' : '', b.dawn, 'A kindness you have not been paid yet.'))));
+      page.append(h('div', 'grid', ...Object.entries(BLESSINGS).map(([id, b]) => entry(s.blessingsSeen.includes(id), dot('#e2b04c'), b.name, s.active.some((a) => a.replace('~', '') === id) ? 'with you today' : '', b.dawn, 'A kindness you have not been paid yet.'))));
     }
     const box = h('div', 'veil on', h('div', 'panel book', h('header', '', h('h2', '', 'Journal'), ...['Potatoes', 'Dishes', 'Guests', 'Blessings'].map((t) => button(`tab${t === tab ? ' sel' : ''}`, t, () => this.journal(s, guests, done, t))), button('btn alt', 'Close', done, 'J')), page));
     this.show(box);

@@ -81,4 +81,6 @@ export interface Animal extends Creature {
   /** World position of the head, for hearts, speech or a camera target. */
   headPosition(out: THREE.Vector3): THREE.Vector3;
   onEvent: ((event: AnimalEvent) => void) | null;
+  /** Plans walks around walls and props. Without it, animals walk in a straight line. */
+  pathfinder: ((from: THREE.Vector3, to: THREE.Vector3) => THREE.Vector3[]) | null;
 }

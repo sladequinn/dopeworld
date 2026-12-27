@@ -7,6 +7,8 @@ export interface PlotState {
   growth: number;
   /** 1 enormous, 0.5 merely ambitious. */
   giant?: number;
+  /** Marked by a bird: gives a little extra. */
+  sweet?: boolean;
 }
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 export interface Settings {
@@ -43,6 +45,14 @@ export interface GameState {
   cast: string[];
   carrying: Carry | null;
   hints: string[];
+  /** Beds with weeds in them this morning. */
+  weeds: string[];
+  /** What the capybara dug up and left out. */
+  finds: { key: string; id: string; x: number; z: number }[];
+  /** The plot the condor circled today. */
+  scouted: string;
+  /** Animal jobs already done today. */
+  chores: Record<string, number>;
   pos: [number, number];
 }
 
@@ -59,7 +69,7 @@ export function fresh(): GameState {
   });
   return {
     v: 3, day: 1, hour: 7.6, phase: 'day', plots, basket: {}, larder: { amarilla: 4, huayro: 2, 'puma-maki': 1, muna: 2, huacatay: 1 }, found: ['muna', 'huacatay'], dishes: [], met: {}, lastSeen: {}, blessingsSeen: [], active: [], pending: [], rich: 0,
-    servedTonight: [], cast: [], carrying: null, hints: [], pos: [1.6, 24.6],
+    servedTonight: [], cast: [], carrying: null, hints: [], weeds: ['l0a', 'l2a', 'l4b'], finds: [], scouted: '', chores: {}, pos: [1.6, 24.6],
   };
 }
 

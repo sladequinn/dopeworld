@@ -370,7 +370,7 @@ export class Dig implements Activity {
     t.state = 'done';
     t.mesh.visible = false;
     const giant = t.mesh.scale.x > 1.6 && this.tubers[0] === t && this.env.state.plots[this.plot.id]!.giant;
-    add(this.env.state.basket, this.def.id, giant ? 4 : 1);
+    add(this.env.state.basket, this.def.id, giant ? 4 : this.tubers[0] === t && this.env.state.plots[this.plot.id]!.sweet ? 2 : 1);
     if (giant) this.env.ui.toast('It takes both arms. It counts as four.');
     this.env.play('pluck');
     this.current = null;

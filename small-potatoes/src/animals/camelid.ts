@@ -333,6 +333,7 @@ function species(kind: 'alpaca' | 'llama'): Species {
       ? { fine: 85, short: 260, clump: 30, clumpMix: 0.55, stretch: 0.6, comb: [0, -1.1, -0.35], root: 0.55, tone: 0.22, rim: 0.5 }
       : { fine: 120, short: 280, clump: 34, clumpMix: 0.85, stretch: 1, comb: [0, -0.45, -0.1], root: 0.6, tone: 0.16, rim: 0.6 },
     size: llama ? 1.25 : 1,
+    nearBy: llama ? 2.6 : 3.4,
     centre: llama ? 0.95 : 0.75,
   });
 }

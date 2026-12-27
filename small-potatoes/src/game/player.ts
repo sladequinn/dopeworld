@@ -4,6 +4,7 @@ import type { Input } from '../core/input';
 import { ALL_STAIRS, BOXES, GATE, groundAt, OBSTACLES, onDeck, pathDistance, sAt, SPRING, SPRING_Y, wildness } from '../world/layout';
 import type { Cook } from './cook';
 import type { Env } from './env';
+import { WALKERS, type Walker } from './nav';
 
 const R = 0.26;
 
@@ -18,7 +19,11 @@ export class Player {
   private lean = 0;
   private stepAt = 0;
 
-  constructor(readonly cook: Cook) {}
+  private body: Walker = { x: 0, y: 0, z: 0, r: 0.3 };
+
+  constructor(readonly cook: Cook) {
+    WALKERS.push(this.body);
+  }
 
   place(x: number, z: number, heading = this.heading) {
     this.pos.set(x, groundAt(x, z), z);
@@ -43,6 +48,18 @@ export class Player {
       if (d < m && d > 0.001) {
         p.x = o.x + (dx / d) * m;
         p.y = o.z + (dz / d) * m;
+      }
+    }
+    for (const o of WALKERS) {
+      if (o === this.body || Math.abs(o.y - this.pos.y) > 0.9) continue;
+      const dx = p.x - o.x;
+      const dz = p.y - o.z;
+      const d = Math.hypot(dx, dz);
+      const over = o.r + R - d;
+      // Soft, so nobody is ever pinned against a wall by an affectionate alpaca.
+      if (over > 0 && d > 0.001) {
+        p.x += (dx / d) * Math.min(over, 0.05);
+        p.y += (dz / d) * Math.min(over, 0.05);
       }
     }
     for (const b of BOXES) {
@@ -124,6 +141,9 @@ export class Player {
   }
 
   sync(_dt: number, _snap = false) {
+    this.body.x = this.pos.x;
+    this.body.y = this.pos.y;
+    this.body.z = this.pos.z;
     this.cook.root.position.copy(this.pos);
     this.cook.root.rotation.y = this.heading;
   }

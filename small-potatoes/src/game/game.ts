@@ -112,6 +112,9 @@ export class Game implements Env {
     this.service.ground = groundAt;
     this.service.busy = () => !!this.activity;
     this.service.onServed = () => this.saveNow();
+    this.herd.onCrops = () => this.refreshCrops();
+    this.service.onArrive = (at) => this.herd.announce(at);
+    this.service.nav = this.herd.nav;
     this.herd.onDelivered = () => this.larder.sync(this.state.larder);
     this.scene.add(this.sky.root, this.terrain.root, this.kitchen.root, this.lanterns.root, this.scenery.root, this.spring.root, this.crops.root, this.par.mesh, this.cook.root, this.accent, this.herd.root, this.service.root);
     this.quality = new QualityControl(gl, this.post, this.light, this.sky, this.scenery);
@@ -156,6 +159,8 @@ export class Game implements Env {
     this.rig.yaw = 0.25;
     this.rig.snap(this.player.pos);
     this.service.clear();
+    this.herd.settle();
+    this.herd.sync();
     if (!s.cast.length) s.cast = castNight(s);
     this.service.prepare();
     if (s.phase !== 'day') {
@@ -374,6 +379,7 @@ export class Game implements Env {
     s.cast = castNight(s);
     this.service.prepare();
     this.kitchen.heat = 0;
+    this.herd.morning(full('helpful-llama'));
     const b = kitchenPoint(K.bed.x - 1.35, K.bed.z + 0.5);
     this.seat = null;
     this.player.place(b.x, b.z, 0.2);
@@ -454,10 +460,13 @@ export class Game implements Env {
     if (beast) {
       const at = beast.a.root.position.clone().add(V(0, beast.kind === 'llama' ? 1.9 : beast.kind === 'alpaca' ? 1.45 : 0.95, 0));
       const n = total(s.basket);
-      if (beast.kind === 'llama' && n && this.herd.llamaFree) out.push({ pos: at, label: 'Load the llama', sub: `${n} to carry`, act: () => { this.pose('pet', 0.9); void this.herd.load(); }, rank: -1 });
-      else out.push({ pos: at, label: `Pet the ${beast.kind}`, act: () => this.pet(beast.a, beast.kind), rank: 0.3 });
+      if (beast.kind === 'llama' && n && this.herd.llamaFree) out.push({ pos: at, label: 'Load the llama', sub: `${n} to carry`, act: () => { this.pose('pet', 0.9); this.herd.load(); }, rank: -1 });
+      else if (beast.a.behavior === 'haul') out.push({ pos: at, label: 'She is working', sub: 'and would like you to notice', act: null, rank: 1 });
+      else out.push({ pos: at, label: `Pet the ${beast.kind}`, act: () => this.pet(beast.a), rank: 0.3 });
     }
 
+    const found = this.herd.find(p);
+    if (found) out.push({ pos: V(found.x, groundAt(found.x, found.z) + 0.5, found.z), label: s.found.includes(found.id) ? `Pick up the ${nameOf(found.id)}` : 'Pick up… whatever this is', act: () => this.pickUp(found), rank: -0.6 });
     let plot: PlotPos | null = null;
     let d = 1.25;
     const fx = p.x + Math.sin(this.player.heading) * 0.45;
@@ -486,20 +495,18 @@ export class Game implements Env {
       return { pos: at, label: `Young ${known ? name : 'leaves'}`, sub: left > 1 ? 'a couple of nights yet' : 'ready tomorrow, or thereabouts', act: null, rank: 2 };
     }
     if (!isTuber(st.crop)) return { pos: at, label: `Pick ${name}`, act: () => this.pickHerb(plot), rank: 0.5 };
-    return { pos: at, label: st.giant ? 'Dig up… all of that' : `Dig up ${name}`, act: () => this.dig(plot), rank: 0.4 };
+    return { pos: at, label: st.giant ? 'Dig up… all of that' : `Dig up ${name}`, sub: st.sweet ? 'there is something extra under here' : undefined, act: () => this.dig(plot), rank: 0.4 };
   }
 
   private pose(p: 'pet' | 'cheer' | 'work', t: number) {
     this.cook.pose = p;
     this.petting = t;
   }
-  private pet(a: { pet(): void; root: THREE.Object3D }, kind: string) {
+  private pet(a: { pet(): void; root: THREE.Object3D }) {
     a.pet();
     const q = a.root.position;
     this.player.heading = Math.atan2(q.x - this.player.pos.x, q.z - this.player.pos.z);
     this.pose('pet', 1.8);
-    const ev = { alpaca: 'alpaca-hum', llama: 'llama-hum', vizcacha: 'vizcacha-chirp', capybara: 'capybara-purr' }[kind];
-    if (ev) this.play(ev);
     this.par.burst(5, () => ({ pos: q.clone().add(V(0, 0.9, 0)), spread: 0.25, size: 0.05, kind: 2, life: 1.8, alpha: 0.9, color: 0xffb27a, vel: V(0, 0.4, 0) }));
   }
   private warm() {
@@ -514,11 +521,26 @@ export class Game implements Env {
     this.play('serve');
     this.ui.toast(`You eat the ${c.name} standing up, as all cooks do. It is very good.`);
   }
+  private pickUp(f: GameState['finds'][number]) {
+    const s = this.state;
+    s.finds = s.finds.filter((q) => q !== f);
+    add(s.basket, f.id, 1);
+    this.herd.sync();
+    this.pose('pet', 0.8);
+    this.play('pluck');
+    if (!s.found.includes(f.id)) {
+      s.found.push(f.id);
+      this.play('discover');
+      this.ui.toast(`${nameOf(f.id)}. New in the journal, with thanks to the capybara.`, 6);
+    }
+    this.saveNow();
+  }
   private pickHerb(plot: PlotPos) {
     const s = this.state;
     const st = s.plots[plot.id]!;
     const id = st.crop!;
-    add(s.basket, id, 2);
+    add(s.basket, id, st.sweet ? 3 : 2);
+    st.sweet = false;
     st.growth = 0.3;
     if (!s.found.includes(id)) {
       s.found.push(id);
@@ -709,7 +731,7 @@ export class Game implements Env {
 
     this.atmosphere(dt, hour);
     const ctx = { time: this.time, hour, night: this.night, playerPos: this.player.pos, groundAt };
-    this.herd.update(dt, ctx);
+    this.herd.update(dt, ctx, playing);
     this.service.update(dt, ctx);
     const pp = playing ? this.player.pos : V(3, 5.4, 6);
     const reach = (x: number, z: number, r: number) => clamp(1 - Math.hypot(pp.x - x, pp.z - z) / r);

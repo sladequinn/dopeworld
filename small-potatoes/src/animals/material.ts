@@ -180,6 +180,7 @@ export function coatMaterial(look: CoatLook, transparent = false): THREE.MeshSta
   m.customProgramCacheKey = () => 'small-potatoes-coat';
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, coat, {
+      uHard: coatDetail.hard,
       uStrand: { value: strandField() },
       uWeave: { value: weaveTexture() },
       uScale: { value: new THREE.Vector4(look.fine / 14, look.short / 14, look.clump / 14, look.stretch) },
@@ -226,6 +227,7 @@ export function coatMaterial(look: CoatLook, transparent = false): THREE.MeshSta
         uniform sampler2D uWeave;
         uniform vec4 uScale, uLook;
         uniform vec2 uWet;
+        uniform float uHard;
         varying vec3 vRest;
         varying vec4 vFur;
         varying vec2 vWeave;
@@ -245,7 +247,7 @@ export function coatMaterial(look: CoatLook, transparent = false): THREE.MeshSta
             if (vFur.x < 0.0006) discard;
             float edge = max(fwidth(h) * 1.5, 0.05);
             float cover = clamp((h - vShell * 0.92) / edge + 0.5, 0.0, 1.0);
-            if (cover < 0.05) discard;
+            if (cover < 0.05 + uHard * 0.45) discard;
             diffuseColor.a *= cover;
           }
           float deep = clamp(max(vShell, h * 0.6) * 1.2, 0.0, 1.0);
@@ -313,9 +315,12 @@ export function coatMaterial(look: CoatLook, transparent = false): THREE.MeshSta
   return Object.assign(m, { coat });
 }
 
+/** Set once per quality tier: `fur` scales the layers, `reach` the distance of the finer mesh, `hard` cuts strands out where there is no multisampling. */
+export const coatDetail = { fur: 1, reach: 1, hard: { value: 0 } };
+
 /** Fur layers to draw at a given distance, measured in animal sizes. */
 export function shellsFor(distance: number, size: number): number {
   const d = distance / size;
   if (d > 34) return 2;
-  return Math.round(3 + 10 * (1 - sat((d - 2.5) / 16)) ** 1.6);
+  return Math.round(2 + (1 + 10 * (1 - sat((d - 2.5) / 16)) ** 1.6) * coatDetail.fur);
 }

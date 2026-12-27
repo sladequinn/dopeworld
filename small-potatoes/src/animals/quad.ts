@@ -169,6 +169,8 @@ export abstract class Quad extends Beast {
   protected phase = 0;
   protected gait = 0;
   protected turnTo: number | null = null;
+  /** Set on the way through a corner, where there is no need to stop. */
+  private passing = false;
   private groundF = 0;
   private groundB = 0;
   private slope = 0;
@@ -219,9 +221,17 @@ export abstract class Quad extends Beast {
   protected *travel(to: THREE.Vector3, speed = this.plan.speed): Script {
     this.turnTo = null;
     while (this.ch.get('lie') > 0.25 || this.ch.get('sit') > 0.3 || this.ch.get('rise') > 0.3) yield;
-    this.goal = to;
     this.cruise = speed;
-    while (this.goal) yield;
+    const legs = this.pathfinder?.(this.root.position, to) ?? [to];
+    for (const [i, leg] of legs.entries()) {
+      this.passing = i < legs.length - 1;
+      this.goal = leg;
+      // Someone may be standing in the way. Nobody waits for ever.
+      let spare = 3 + (this.root.position.distanceTo(leg) / speed) * 2.5;
+      while (this.goal && (spare -= this.dt) > 0) yield;
+    }
+    this.goal = null;
+    this.passing = false;
   }
 
   protected *face(at: THREE.Vector3, tolerance = 0.25): Script {
@@ -255,13 +265,13 @@ export abstract class Quad extends Beast {
       const dx = this.goal.x - p.x;
       const dz = this.goal.z - p.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.05 * this.size + this.speed * dt) {
+      if (dist < (this.passing ? 0.3 : 0.05 * this.size) + this.speed * dt) {
         this.goal = null;
       } else {
         const off = wrapAngle(Math.atan2(dx, dz) - r.rotation.y);
         turn = clamp(off * 4, -this.plan.turnRate, this.plan.turnRate);
         const align = Math.max(0, Math.cos(Math.min(Math.abs(off) * 1.4, Math.PI / 2)));
-        want = this.cruise * align * clamp(dist / (0.45 * this.size), 0.25, 1);
+        want = this.cruise * align * (this.passing ? 1 : clamp(dist / (0.45 * this.size), 0.25, 1));
       }
     } else if (this.turnTo !== null) {
       turn = clamp(wrapAngle(this.turnTo - r.rotation.y) * 4, -this.plan.turnRate, this.plan.turnRate);
