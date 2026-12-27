@@ -87,7 +87,7 @@ export function textileAtlas(): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
-  const g = cv.getContext('2d')!;
+  const g = cv.getContext('2d', { willReadFrequently: true })!;
   const px = (c: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = c;
     g.fillRect(x, y, w, h);

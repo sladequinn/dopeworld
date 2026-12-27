@@ -101,7 +101,7 @@ export class Cooking implements Activity {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 128;
-    const g = c.getContext('2d')!;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
     g.fillStyle = '#000';
     g.fillRect(0, 0, 256, 128);
     const mask = new THREE.CanvasTexture(c);

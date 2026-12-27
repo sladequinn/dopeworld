@@ -372,7 +372,8 @@ export function textileTexture(seed: number, plain = 0.45): THREE.CanvasTexture 
   const c = document.createElement('canvas');
   const W = (c.width = 256);
   const H = (c.height = 256);
-  const g = c.getContext('2d')!;
+  // Every texture canvas asks for CPU drawing: Chrome without a graphics card uploads GPU-drawn ones as black.
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   const r = rng(seed);
   let y = 0;
   while (y < H) {

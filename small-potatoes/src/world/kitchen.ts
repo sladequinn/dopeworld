@@ -60,7 +60,7 @@ function signTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 320;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.scale(2, 2);
   g.fillStyle = '#6e4526';
   g.fillRect(0, 0, 512, 160);

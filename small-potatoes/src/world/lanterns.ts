@@ -59,7 +59,7 @@ function gourdTexture(): [THREE.CanvasTexture, THREE.CanvasTexture] {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 128;
-    return [c, c.getContext('2d')!] as const;
+    return [c, c.getContext('2d', { willReadFrequently: true })!] as const;
   };
   const [ca, a] = mk();
   const [ce, e] = mk();

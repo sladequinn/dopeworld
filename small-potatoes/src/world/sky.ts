@@ -65,7 +65,7 @@ function yacana(): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.filter = 'blur(5px)';
   g.fillStyle = '#fff';
   g.beginPath();

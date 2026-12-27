@@ -159,7 +159,7 @@ const faceCache = new Map<string, THREE.MeshStandardMaterial>();
 export function drawFace(t: Tuber, size = 256): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   const S = size / 256;
   const r = rng(seedOf(t) + 100);
   g.fillStyle = t.skin;
