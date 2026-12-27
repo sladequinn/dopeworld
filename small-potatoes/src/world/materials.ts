@@ -1,0 +1,311 @@
+import * as THREE from 'three';
+import { clamp, fbm, noise2, pick, rng, type Rng } from '../core/math';
+
+function buildNoise(): THREE.DataTexture {
+  const N = 256;
+  const data = new Uint8Array(N * N * 4);
+  const cells = 12;
+  const r = rng(5);
+  const pts = Array.from({ length: cells * cells }, () => [r(), r()] as const);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / N;
+      const v = y / N;
+      const i = (y * N + x) * 4;
+      const cx = u * cells;
+      const cy = v * cells;
+      let f1 = 9;
+      let f2 = 9;
+      for (let oy = -1; oy <= 1; oy++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          const gx = Math.floor(cx) + ox;
+          const gy = Math.floor(cy) + oy;
+          const p = pts[((gy + cells) % cells) * cells + ((gx + cells) % cells)]!;
+          const d = Math.hypot(gx + p[0] - cx, gy + p[1] - cy);
+          if (d < f1) {
+            f2 = f1;
+            f1 = d;
+          } else if (d < f2) f2 = d;
+        }
+      }
+      data[i] = 255 * clamp((fbm(u * 4, v * 4, 5, 11, 4) - 0.5) * 1.5 + 0.5);
+      data[i + 1] = 255 * clamp((f2 - f1) * 1.3);
+      data[i + 2] = 255 * clamp((fbm(u * 24, v * 24, 3, 29, 24) - 0.5) * 1.5 + 0.5);
+      const ridge = 1 - Math.abs(fbm(u * 6, v * 6, 4, 53, 6) * 2 - 1) * 2.2;
+      data[i + 3] = 255 * clamp(ridge);
+    }
+  }
+  const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+export const noiseTex = buildNoise();
+
+export type SurfKind = 'stone' | 'wood' | 'clay' | 'soil' | 'thatch' | 'cloth' | 'rock' | 'tuber' | 'leaf' | 'plain';
+
+export interface SurfOpts extends THREE.MeshStandardMaterialParameters {
+  kind: SurfKind;
+  moss?: number;
+  scale?: number;
+  bump?: number;
+  /** Sway in the wind: metres of travel per metre of height. */
+  wind?: number;
+  space?: 'world' | 'object';
+}
+
+export const windUniform = { value: 0 };
+
+const KIND: Record<SurfKind, string> = {
+  stone: `
+    float big = n.r; float grain = n.b;
+    h = big * 0.7 + grain * 0.35 + n.a * 0.15;
+    diffuseColor.rgb *= 0.74 + big * 0.42 + (grain - 0.5) * 0.3;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.98, 0.8), smoothstep(0.5, 0.8, n2.r));
+    float lichen = smoothstep(0.66, 0.74, n2.b * 0.6 + n2.r * 0.45) * 0.5;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.49, 0.36), lichen);`,
+  rock: `
+    h = n.r * 0.9 + n.a * 0.4 + n.b * 0.25;
+    diffuseColor.rgb *= 0.66 + n.r * 0.5 + (n.b - 0.5) * 0.35;`,
+  wood: `
+    float g = texture2D(uNoise, vec2(vSurfUv.x * 0.10, vSurfUv.y * 0.9) + vSurfSeed).r;
+    float g2 = texture2D(uNoise, vec2(vSurfUv.x * 0.22, vSurfUv.y * 3.1) + vSurfSeed * 1.7).b;
+    float ring = abs(fract(g * 5.0 + vSurfUv.y * 0.6) - 0.5) * 2.0;
+    h = ring * 0.5 + g2 * 0.6;
+    diffuseColor.rgb *= 0.62 + ring * 0.3 + g2 * 0.34;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.15, 0.92, 0.72), g);`,
+  clay: `
+    h = n.b * 0.5 + n.r * 0.5;
+    diffuseColor.rgb *= 0.78 + n.r * 0.34 + (n.b - 0.5) * 0.22;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.48, 0.46), smoothstep(0.6, 0.85, n2.r) * 0.6);`,
+  soil: `
+    h = n.b * 1.0 + n.r * 0.7 - n.g * 0.2;
+    diffuseColor.rgb *= 0.58 + n.b * 0.55 + n.r * 0.25;`,
+  thatch: `
+    float s1 = texture2D(uNoise, vec2(vSurfUv.x * 2.6, vSurfUv.y * 0.12) + vSurfSeed).b;
+    float s2 = texture2D(uNoise, vec2(vSurfUv.x * 0.8, vSurfUv.y * 0.3) + vSurfSeed).r;
+    h = s1 * 1.4;
+    diffuseColor.rgb *= 0.45 + s1 * 0.75 + (s2 - 0.5) * 0.4;`,
+  cloth: `
+    vec2 w = vSurfUv * 150.0;
+    float fade = 1.0 - smoothstep(0.25, 0.9, fwidth(w.x) + fwidth(w.y));
+    float weave = (sin(w.x * 6.283) * sin(w.y * 3.1416)) * fade;
+    h = weave * 0.35;
+    diffuseColor.rgb *= 0.90 + weave * 0.12 + (n.b - 0.5) * 0.18;`,
+  tuber: `
+    h = n.b * 0.45 + n.r * 0.6;
+    diffuseColor.rgb *= 0.80 + n.r * 0.28 + (n.b - 0.5) * 0.24;`,
+  leaf: `
+    diffuseColor.rgb *= 0.82 + n.r * 0.36;`,
+  plain: ``,
+};
+
+/** A MeshStandardMaterial with hand-made surface detail layered on in the shader. */
+export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
+  const { kind, moss = 0, scale = 0.5, bump = 1, wind = 0, space = 'world', ...params } = o;
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...params });
+  const useUv = kind === 'wood' || kind === 'thatch' || kind === 'cloth';
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uNoise = { value: noiseTex };
+    s.uniforms.uWind = windUniform;
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vSurfPos; varying vec3 vSurfN; varying vec2 vSurfUv; varying float vSurfSeed; varying float vWorldNy;
+        uniform float uWind;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        mat4 surfM = modelMatrix;
+        #ifdef USE_INSTANCING
+          surfM = modelMatrix * instanceMatrix;
+        #endif
+        ${
+          wind > 0
+            ? `{ vec3 o0 = surfM[3].xyz; float hh = max(position.y, 0.0);
+          float gust = sin(uWind * 1.3 + o0.x * 0.35 + o0.z * 0.22) * 0.6 + sin(uWind * 2.9 + o0.x * 1.3 - o0.z * 0.9) * 0.3 + 0.25;
+          transformed.x += gust * hh * hh * ${wind.toFixed(3)};
+          transformed.z += cos(uWind * 1.7 + o0.z * 0.8 + o0.x) * hh * hh * ${(wind * 0.5).toFixed(3)}; }`
+            : ''
+        }
+        vec3 surfW = (surfM * vec4(transformed, 1.0)).xyz;
+        vWorldNy = normalize(mat3(surfM) * objectNormal).y;
+        vSurfSeed = fract(surfM[3].x * 0.37 + surfM[3].z * 0.71);
+        ${space === 'world' ? 'vSurfPos = surfW; vSurfN = normalize(mat3(surfM) * objectNormal);' : 'vSurfPos = position; vSurfN = normal;'}
+        ${useUv ? 'vSurfUv = uv;' : 'vSurfUv = vec2(0.0);'}`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vSurfPos; varying vec3 vSurfN; varying vec2 vSurfUv; varying float vSurfSeed; varying float vWorldNy;
+        uniform sampler2D uNoise; float surfH; float surfMoss;
+        vec4 tri(vec3 p, vec3 b) { return texture2D(uNoise, p.zy) * b.x + texture2D(uNoise, p.xz) * b.y + texture2D(uNoise, p.xy) * b.z; }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          vec3 b = pow(abs(normalize(vSurfN)), vec3(4.0)); b /= b.x + b.y + b.z;
+          vec4 n = tri(vSurfPos * ${scale.toFixed(3)}, b);
+          vec4 n2 = tri(vSurfPos * ${(scale * 0.23).toFixed(3)} + 0.37, b);
+          float h = 0.0;
+          ${KIND[kind]}
+          surfMoss = 0.0;
+          ${
+            moss > 0
+              ? `float mk = vWorldNy * 0.55 + (n2.r - 0.5) * 1.5 + (n.r - 0.5) * 0.7 + ${(moss - 0.72).toFixed(3)};
+            surfMoss = smoothstep(0.0, 0.22, mk);
+            vec3 mc = mix(vec3(0.055, 0.13, 0.03), vec3(0.17, 0.30, 0.06), n.b * 0.7 + n.r * 0.5);
+            mc = mix(mc, vec3(0.30, 0.33, 0.08), smoothstep(0.62, 0.8, n2.b) * 0.6);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mc, surfMoss * 0.94);
+            h += surfMoss * (0.5 + n.b * 0.9);`
+              : ''
+          }
+          surfH = h;
+          #ifdef USE_FOG
+          ${kind === 'stone' || kind === 'soil' || kind === 'rock' ? 'diffuseColor.rgb *= 1.0 - uAtmo[8].x * 0.38;' : ''}
+          #endif
+        }`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 1.0, surfMoss);
+        ${kind === 'stone' || kind === 'soil' || kind === 'rock' ? '#ifdef USE_FOG\n roughnessFactor = mix(roughnessFactor, 0.38, uAtmo[8].x * (1.0 - surfMoss * 0.7));\n#endif' : ''}`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        ${
+          bump > 0 && kind !== 'plain' && kind !== 'leaf'
+            ? `{
+          vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);
+          float px = length(sx) + length(sy);
+          float amt = ${(bump * 0.03).toFixed(4)} * (1.0 - smoothstep(0.02, 0.09, px));
+          vec2 dh = clamp(vec2(dFdx(surfH), dFdy(surfH)), -0.5, 0.5) * amt;
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1) * faceDirection;
+          vec3 g = sign(det) * (dh.x * r1 + dh.y * r2);
+          normal = normalize(abs(det) * normal + g);
+        }`
+            : ''
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => `surf-${kind}-${moss}-${scale}-${bump}-${wind}-${space}`;
+  return m;
+}
+
+export const TEXTILE = {
+  red: '#a3182f',
+  marigold: '#e9a01f',
+  magenta: '#c2246f',
+  turquoise: '#1f8f96',
+  cream: '#f2e3c2',
+  indigo: '#2a2a66',
+  green: '#3f7a3a',
+  black: '#2a1a20',
+  orange: '#d9591c',
+};
+const BANDS = Object.values(TEXTILE);
+
+function drawBand(g: CanvasRenderingContext2D, r: Rng, y: number, h: number, W: number, kind: number) {
+  const bg = pick(r, BANDS);
+  let fg = pick(r, BANDS);
+  while (fg === bg) fg = pick(r, BANDS);
+  let fg2 = pick(r, BANDS);
+  while (fg2 === bg || fg2 === fg) fg2 = pick(r, BANDS);
+  g.fillStyle = bg;
+  g.fillRect(0, y, W, h);
+  const n = Math.max(4, Math.round(W / (h * 1.1)));
+  const s = W / n;
+  const u = h / 8;
+  g.fillStyle = fg;
+  for (let i = 0; i < n; i++) {
+    const cx = (i + 0.5) * s;
+    const cy = y + h / 2;
+    if (kind === 0) {
+      for (let k = -3; k <= 3; k++) {
+        const w = (4 - Math.abs(k)) * (s / 9);
+        g.fillRect(cx - w, cy + k * u - u / 2, w * 2, u);
+      }
+      g.fillStyle = fg2;
+      for (let k = -1; k <= 1; k++) {
+        const w = (2 - Math.abs(k)) * (s / 11);
+        g.fillRect(cx - w, cy + k * u - u / 2, w * 2, u);
+      }
+      g.fillStyle = fg;
+    } else if (kind === 1) {
+      for (let k = 0; k < 8; k++) {
+        const o = (k < 4 ? k : 7 - k) * (s / 8);
+        g.fillRect(i * s + o, y + k * u, s / 4, u);
+      }
+      g.fillStyle = fg2;
+      for (let k = 0; k < 8; k++) {
+        const o = (k < 4 ? k : 7 - k) * (s / 8);
+        g.fillRect(i * s + o + s / 2, y + k * u, s / 8, u);
+      }
+      g.fillStyle = fg;
+    } else if (kind === 2) {
+      for (let k = 0; k < 6; k++) g.fillRect(i * s + (k * s) / 7, y + h - (k + 1) * (h / 7), s / 7, (k + 1) * (h / 7));
+    } else if (kind === 3) {
+      const c = s / 11;
+      const px = (a: number, b: number, w: number, hh: number) => g.fillRect(i * s + (a + 1.5) * c, y + h * 0.12 + b * u * 0.78, w * c, hh * u * 0.78);
+      px(1, 3, 6, 2.6);
+      px(1, 5, 1, 3);
+      px(2.6, 5, 1, 3);
+      px(4.6, 5, 1, 3);
+      px(6, 5, 1, 3);
+      px(6, 0.6, 1.4, 3);
+      px(6, 0.4, 2.6, 1.3);
+      px(6, -0.4, 0.6, 1);
+    } else {
+      g.fillRect(i * s, y, s / 2, h / 2);
+      g.fillRect(i * s + s / 2, y + h / 2, s / 2, h / 2);
+    }
+  }
+}
+
+export function textileTexture(seed: number, plain = 0.45): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  const W = (c.width = 256);
+  const H = (c.height = 256);
+  const g = c.getContext('2d')!;
+  const r = rng(seed);
+  let y = 0;
+  while (y < H) {
+    const wide = r() > plain;
+    const h = Math.min(wide ? 26 + Math.floor(r() * 16) : 4 + Math.floor(r() * 9), H - y);
+    if (wide && h > 14) drawBand(g, r, y, h, W, Math.floor(r() * 5));
+    else {
+      g.fillStyle = pick(r, BANDS);
+      g.fillRect(0, y, W, h);
+    }
+    y += h;
+  }
+  const img = g.getImageData(0, 0, W, H);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const px = (i / 4) % W;
+    const py = Math.floor(i / 4 / W);
+    const k = 0.9 + noise2(px * 0.5, py * 0.5, seed) * 0.18 + ((px + py) % 2) * 0.03 - 0.03;
+    for (let j = 0; j < 3; j++) img.data[i + j] = Math.min(255, img.data[i + j]! * k);
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Emissive material whose brightness is driven by a shared value (0..1). */
+export function glowMat(color: THREE.ColorRepresentation, intensity = 1): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color: 0x1a0d06, emissive: color, emissiveIntensity: intensity, roughness: 1 });
+}
