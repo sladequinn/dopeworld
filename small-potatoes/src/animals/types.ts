@@ -32,6 +32,8 @@ export interface BehaviorOpts {
   to?: THREE.Vector3;
   /** Flowers to visit, used by the hummingbird's `pollinate`. */
   targets?: THREE.Vector3[];
+  /** The way those flowers open, so the bird feeds from the front. Defaults to its side of arrival. */
+  facing?: THREE.Vector3;
   /** Centre of the patch the animal roams. Defaults to where it stands. */
   home?: THREE.Vector3;
   /** How far it roams from `home`, or the radius of a flying circle. */

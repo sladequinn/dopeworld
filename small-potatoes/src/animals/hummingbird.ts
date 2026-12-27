@@ -121,6 +121,10 @@ function painter(m: Morph): (v: Paint) => void {
 let species: Species | null = null;
 const spot = new THREE.Vector3();
 
+const tip = new THREE.Vector3();
+/** Measured from the head joint. */
+const BILL_TIP = new THREE.Vector3(0, -0.0055, 0.074);
+
 export class Hummingbird extends Bird {
   readonly behaviors = ['idle', 'walk', 'rest', 'react', 'petted', 'pollinate', 'auto'] as const;
   protected override fluffy = false;
@@ -324,23 +328,29 @@ export class Hummingbird extends Bird {
     this.stand();
     const list = o.targets?.length ? o.targets : [0, 1, 2].map(() => this.around(this.home, 0.7));
     const bill = 0.115 * this.size;
+    const mouth = new THREE.Vector3();
     for (const f of list) {
       const p = this.root.position;
-      const from = spot.set(p.x - f.x, 0, p.z - f.z);
+      const from = o.facing ? spot.copy(o.facing).setY(0) : spot.set(p.x - f.x, 0, p.z - f.z);
       if (from.length() < 0.05) from.set(0, 0, 1);
-      // Stops a bill's length short, then leans in.
-      from.setLength(bill + 0.05);
-      const at = new THREE.Vector3(f.x + from.x, f.y - 0.05 * this.size, f.z + from.z);
+      from.normalize();
+      // Stops short of the bloom, then steers by the tip of the bill until it is inside.
+      const at = from.clone().multiplyScalar(bill + 0.06).add(f);
+      at.y -= 0.03 * this.size;
+      mouth.copy(from).multiplyScalar(-0.022).add(f);
       this.turnTo = null;
       yield* this.flyTo(at, 0.03);
       this.facePoint(f);
-      yield* this.hold(0.3);
+      yield* this.hold(0.35);
       this.ch.aim('sip', 1, 12);
-      const lean = new THREE.Vector3().subVectors(f, at).setY(0).setLength(0.05).add(at);
-      yield* this.flyTo(lean, 0.012);
-      yield* this.hold(0.75);
+      const drink = () => {
+        this.rig.get('head').localToWorld(tip.copy(BILL_TIP));
+        this.dest = (this.dest ?? new THREE.Vector3()).copy(mouth).sub(tip).add(p);
+      };
+      yield* this.hold(1.3, drink);
       this.emit('help', 'pollinate', f);
       this.emit('sound', 'hummingbird');
+      yield* this.hold(0.5, drink);
       this.ch.aim('sip', 0, 12);
       yield* this.flyTo(at, 0.02);
     }

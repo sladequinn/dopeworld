@@ -73,7 +73,7 @@ export abstract class Bird extends Beast {
     const b = this.blinkT < 0 ? Math.sin((-this.blinkT / 0.14) * Math.PI) : 0;
     const lid = Math.max(this.ch.get('lid'), b);
     (['lidL', 'lidR'] as const).forEach((n, i) =>
-      this.rig.get(n).quaternion.setFromAxisAngle(this.lidAxis[i]!, lerp(this.lidOpen, 0.35, clamp(lid, -0.1, 1))),
+      this.rig.get(n).quaternion.setFromAxisAngle(this.lidAxis[i]!, lerp(this.lidOpen, 0.6, clamp(lid, -0.1, 1))),
     );
   }
 

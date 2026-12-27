@@ -9,7 +9,7 @@ import type { V3 } from './util';
 import { Rng, Spring, lerp, mixC, mulC, noise3, rgb, sat, smooth } from './util';
 
 const EYE_DIR: V3 = [0.88, 0.12, 0.46];
-const EYE: V3 = [0.054, 0.268, 0.203];
+const EYE: V3 = [0.0515, 0.268, 0.202];
 /** The tail leaves low, kicks back and rolls up over itself like a fern. */
 const TAIL: V3[] = [
   [0, 0.115, -0.17],
@@ -142,7 +142,7 @@ function painter(seed: number): (v: Paint) => void {
   const [a, b, d] = COATS[(Math.abs(seed) + 1) % COATS.length]!.map(rgb) as [V3, V3, V3];
   const off = rng.range(0, 60);
   return (v) => {
-    if (v.tag === 'lid') v.color = mixC(a, d, 0.22);
+    if (v.tag === 'lid') v.color = mixC(a, b, 0.3);
     if (v.tag === 'earOut') v.color = mixC(a, d, smooth(0.37, 0.45, v.y) * 0.8);
     if (v.tag === 'earIn') v.color = mixC(rgb(0xc79a86), a, 0.3);
     if (v.tag !== 'skin') return;

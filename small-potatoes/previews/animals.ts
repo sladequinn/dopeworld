@@ -242,7 +242,7 @@ const SPOTS: Record<AnimalKind, [number, number, number][]> = {
 
 function defaults(a: Animal): BehaviorOpts {
   if (a.kind === 'capybara' && inPool(a)) return { waterY: WATER };
-  if (a.kind === 'hummingbird') return { targets: flowers };
+  if (a.kind === 'hummingbird') return { targets: flowers, facing: new THREE.Vector3(0, 0, 1) };
   return { radius: 2 };
 }
 const inPool = (a: Animal) => Math.hypot(a.root.position.x - POOL.x, a.root.position.z - POOL.z) < POOL_R;

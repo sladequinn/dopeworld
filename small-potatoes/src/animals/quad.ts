@@ -47,7 +47,7 @@ export interface QuadPlan {
 }
 
 /** A shut lid stops short, leaving a dark curved line. */
-export const SHUT = 0.5;
+export const SHUT = 0.68;
 export const EYE_BONES = ['lidL', 'lidR'] as const;
 
 /** Adds a glossy eye with a lid that closes over it. */
@@ -88,11 +88,11 @@ export function eye(
     (u, v) => {
       d.set(Math.sin(u * Math.PI * 2), 0, Math.cos(u * Math.PI * 2)).applyQuaternion(rot);
       // The lash line runs along the edge that meets the cheek.
-      return v > 0.88 && d.dot(down) > 0.25
-        ? { tag: 'lash', color: [0.012, 0.009, 0.008], rough: 0.7 }
+      return v > 0.8 && d.dot(down) > 0.1
+        ? { tag: 'lash', color: [0.012, 0.009, 0.008], rough: 0.7, fur: 0, mat: MAT.fur }
         : { tag: 'lid', color: lid, rough: 0.85, fur: r * 0.12, mat: MAT.fur };
     },
-    { seg: [12, 6], rot, arc: 0.5 },
+    { seg: [14, 6], rot, arc: 0.5 },
   );
   if (lashes > 0 && !s.coarse) {
     // Lashes grow along the lower rim of the closed lid.

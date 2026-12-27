@@ -162,6 +162,7 @@ function painter(seed: number): (v: Paint) => void {
   const comb = mixC(rgb(0x8c5a54), rgb(0x6d5c60), rng.next());
   return (v) => {
     if (v.tag === 'covert') v.color = mulC(BLACK, 0.85 + 0.5 * noise3(v.x * 22, v.y * 20, v.z * 30));
+    if (v.tag === 'lid') v.color = mulC(mixC(skin, rgb(0x4a4048), 0.35), 0.8);
     if (v.tag !== 'skin') return;
     const fr = Math.hypot(v.x, v.y - (Y + 0.052), (v.z - 0.222) * 1.7);
     const ruff = smooth(0.17, 0.262, v.z) * smooth(0.305, 0.27, v.z) * smooth(0.045, 0.062, fr);

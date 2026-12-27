@@ -175,7 +175,7 @@ function painter(seed: number): (v: Paint) => void {
       v.color = mixC(coat, dark, 0.35);
       return;
     }
-    if (v.tag === 'lid') v.color = mixC(coat, dark, 0.3);
+    if (v.tag === 'lid') v.color = mixC(mixC(coat, pale, 0.3), dark, 0.12);
     if (v.tag !== 'skin') return;
     const patch = noise3(v.x * 7 + off, v.y * 7, v.z * 5);
     let c = mixC(coat, pale, sat(patch * 0.7 + smooth(0.35, 0.12, v.y) * 0.5));
