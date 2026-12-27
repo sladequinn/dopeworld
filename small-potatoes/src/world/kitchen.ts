@@ -473,8 +473,8 @@ export class Kitchen {
     const f = this.roofFade;
     f.value += ((camInside ? 0.93 : 0) - f.value) * (1 - Math.exp(-dt * 5));
     const flick = 0.9 + 0.1 * Math.sin(time * 9.1) * Math.sin(time * 5.3) + 0.05 * Math.sin(time * 17);
-    this.house.intensity = night * 17 * (0.97 + flick * 0.03);
-    this.fire.intensity = this.heat * (9 + night * 13) * flick;
+    this.house.intensity = night * 6 * (0.97 + flick * 0.03);
+    this.fire.intensity = this.heat * (8 + night * 6) * flick;
     this.embers.emissiveIntensity = this.heat * 3.2 * flick;
     this.inner.emissiveIntensity = this.heat * 1.5 * flick;
     this.flameMat.uniforms.t!.value = time;

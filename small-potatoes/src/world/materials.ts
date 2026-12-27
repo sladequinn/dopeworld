@@ -56,6 +56,8 @@ export interface SurfOpts extends THREE.MeshStandardMaterialParameters {
   /** Sway in the wind: metres of travel per metre of height. */
   wind?: number;
   space?: 'world' | 'object';
+  /** Both sides are lit by the same normal, for blades too thin to have a back. */
+  thin?: boolean;
 }
 
 export const windUniform = { value: 0 };
@@ -106,7 +108,7 @@ const KIND: Record<SurfKind, string> = {
 
 /** A MeshStandardMaterial with hand-made surface detail layered on in the shader. */
 export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
-  const { kind, moss = 0, scale = 0.5, bump = 1, wind = 0, space = 'world', ...params } = o;
+  const { kind, moss = 0, scale = 0.5, bump = 1, wind = 0, space = 'world', thin = false, ...params } = o;
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...params });
   const useUv = kind === 'wood' || kind === 'thatch' || kind === 'cloth';
   m.onBeforeCompile = (s) => {
@@ -183,6 +185,7 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+        ${thin ? 'normal *= faceDirection;' : ''}
         ${
           bump > 0 && kind !== 'plain' && kind !== 'leaf'
             ? `{
@@ -199,7 +202,7 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
         }`,
       );
   };
-  m.customProgramCacheKey = () => `surf-${kind}-${moss}-${scale}-${bump}-${wind}-${space}`;
+  m.customProgramCacheKey = () => `surf-${kind}-${moss}-${scale}-${bump}-${wind}-${space}-${thin}`;
   return m;
 }
 

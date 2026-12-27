@@ -279,7 +279,7 @@ export function mistMaterial(tint: THREE.ColorRepresentation): {
   return { material, uniforms };
 }
 
-/** Soft additive glow around lamps, embers and lit windows. Fades with fog instead of tinting it. */
+/** Soft additive glow around lamps, embers and lit windows. The world's fog fades it instead of tinting it. */
 export function haloMaterial(color: THREE.ColorRepresentation): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({
     color: 0x000000,
@@ -288,6 +288,7 @@ export function haloMaterial(color: THREE.ColorRepresentation): THREE.MeshStanda
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
+  material.defines = { ...material.defines, ATMO_ADDITIVE: '' };
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vQ;')
@@ -306,18 +307,6 @@ export function haloMaterial(color: THREE.ColorRepresentation): THREE.MeshStanda
         '#include <opaque_fragment>',
         `float hr = clamp(1.0 - length(vQ), 0.0, 1.0);
         gl_FragColor = vec4(emissive * (hr * hr * 0.55 + pow(hr, 7.0) * 0.8) * opacity, 1.0);`,
-      )
-      .replace(
-        '#include <fog_fragment>',
-        `#ifdef USE_FOG
-          float gKeep = 1.0;
-          #ifdef FOG_EXP2
-            gKeep = exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-          #else
-            gKeep = 1.0 - smoothstep(fogNear, fogFar, vFogDepth);
-          #endif
-          gl_FragColor.rgb *= gKeep;
-        #endif`,
       );
   };
   material.customProgramCacheKey = () => 'small-potatoes-guest-halo';

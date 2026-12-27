@@ -33,7 +33,7 @@ export class Scenery {
     const c = new THREE.Color();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
-    const mat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.55, roughness: 0.9, scale: 0.7 });
+    const mat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.55, thin: true, roughness: 0.9, scale: 0.7 });
     for (const [tall, count] of [[false, 21000], [true, 1700]] as const) {
       const geo = grassTuft(tall ? 5 : 3, tall);
       const mesh = new THREE.InstancedMesh(geo, mat, count);
@@ -127,7 +127,7 @@ export class Scenery {
   private buildWildflowers(): THREE.InstancedMesh {
     const r = rng(71);
     const g = flowerClump(8);
-    const mat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.3 });
+    const mat = surf({ kind: 'leaf', color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, wind: 0.3, thin: true });
     const n = 900;
     const m = new THREE.InstancedMesh(g, mat, n);
     const q = new THREE.Quaternion();
