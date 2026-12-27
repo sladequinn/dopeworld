@@ -26,7 +26,7 @@ import { Herd } from './herd';
 import { Player } from './player';
 import { QualityControl } from './quality';
 import { Rig, type Shot } from './rig';
-import { Service } from './service';
+import { castNight, Service } from './service';
 import { add, fresh, load, loadSettings, owned, save, saveSettings, take, total, type GameState } from './state';
 
 interface Spot {
@@ -108,7 +108,7 @@ export class Game implements Env {
     this.state = saved ?? fresh();
     this.larder = new LarderView(this.kitchen.larder);
     this.herd = new Herd(this);
-    this.service = new Service(this);
+    this.service = new Service(this, (o) => gl.compile(o, this.rig.camera, this.scene));
     this.service.ground = groundAt;
     this.service.busy = () => !!this.activity;
     this.service.onServed = () => this.saveNow();
@@ -151,14 +151,16 @@ export class Game implements Env {
     this.refreshCrops();
     this.larder.sync(s.larder);
     this.lanterns.rich = s.rich;
-    this.scenery.setBloom(s.active.includes('bloom') ? 1 : 0);
+    this.scenery.setBloom(this.gift('bloom'));
     this.player.place(s.pos[0], s.pos[1], Math.PI);
     this.rig.yaw = 0.25;
     this.rig.snap(this.player.pos);
     this.service.clear();
+    if (!s.cast.length) s.cast = castNight(s);
+    this.service.prepare();
     if (s.phase !== 'day') {
       this.kitchen.heat = 1;
-      if (s.phase === 'night' && s.servedTonight.length < 2) this.service.plan();
+      if (s.phase === 'night') this.service.plan();
       if (s.phase === 'dusk') this.fallDusk(false);
     } else this.kitchen.heat = 0;
   }
@@ -222,7 +224,7 @@ export class Game implements Env {
   openJournal() {
     if (this.activity || this.mode !== 'play') return;
     this.play('ui');
-    this.ui.journal(this.state, GUESTS, () => this.ui.close());
+    this.ui.journal(this.state, GUESTS.map((g) => ({ id: g.id, name: g.name, kind: g.kind, intro: g.intro, story: g.story.map((b) => `“${b.lines[b.lines.length - 1]}”`) })), () => this.ui.close());
   }
   openSettings(back?: () => void) {
     if (this.activity) return;
@@ -330,33 +332,36 @@ export class Game implements Env {
     s.carrying = null;
     s.active = [...s.pending];
     s.pending = [];
-    const has = (b: string) => s.active.includes(b);
-    const wet = has('rain') || has('bloom');
+    const has = (b: string) => s.active.some((a) => a.replace('~', '') === b);
+    const full = (b: string) => s.active.includes(b);
+    const wet = has('rain') || full('bloom');
     for (const p of PLOTS) {
       const q = s.plots[p.id]!;
       if (!q.crop || q.growth >= 1) continue;
       const t = tuber(q.crop);
       const happy = !t || (p.bed.level >= t.home[0] && p.bed.level <= t.home[1]);
-      q.growth = Math.min(1, q.growth + 0.34 + (happy ? 0.2 : 0) + (wet ? 0.35 : 0) + (t ? 0 : 0.5));
+      q.growth = Math.min(1, q.growth + 0.34 + (happy ? 0.2 : 0) + (wet ? (full('rain') || full('bloom') ? 0.45 : 0.2) : 0) + (t ? 0 : 0.5));
       if (q.growth > 0.985) q.growth = 1;
     }
     const lines: string[] = [];
     for (const b of s.active) {
-      if (!s.blessingsSeen.includes(b)) s.blessingsSeen.push(b);
-      lines.push(BLESSINGS[b]?.dawn ?? 'Something small and good has happened somewhere.');
+      const id = b.replace('~', '');
+      if (!s.blessingsSeen.includes(id)) s.blessingsSeen.push(id);
+      const t = BLESSINGS[id];
+      if (t) lines.push(b === id ? t.dawn : t.small);
     }
-    if (has('glow')) s.rich = Math.min(1, s.rich + 0.5);
+    if (has('glow')) s.rich = Math.min(1, s.rich + (full('glow') ? 0.6 : 0.2));
     if (has('giant')) {
       const p = PLOTS.find((q) => q.id === 'l0b-1-0')!;
-      s.plots[p.id] = { crop: 'amarilla', growth: 1, giant: true };
+      s.plots[p.id] = { crop: 'amarilla', growth: 1, giant: full('giant') ? 1 : 0.5 };
     }
     if (has('rare-seed')) {
       const rare = ['queqorani', 'qachun-waqachi', 'mashua', 'oca'].sort((a, b) => Number(s.found.includes(a)) - Number(s.found.includes(b)));
-      add(s.larder, rare[0]!, 2);
-      add(s.larder, rare[1]!, 1);
+      add(s.larder, rare[0]!, full('rare-seed') ? 2 : 1);
+      if (full('rare-seed')) add(s.larder, rare[1]!, 2);
     }
     if (has('helpful-llama')) {
-      const ripe = PLOTS.filter((p) => s.plots[p.id]!.growth >= 1 && isTuber(s.plots[p.id]!.crop ?? '') && !s.plots[p.id]!.giant && s.found.includes(s.plots[p.id]!.crop!)).slice(0, 4);
+      const ripe = PLOTS.filter((p) => s.plots[p.id]!.growth >= 1 && isTuber(s.plots[p.id]!.crop ?? '') && !s.plots[p.id]!.giant && s.found.includes(s.plots[p.id]!.crop!)).slice(0, full('helpful-llama') ? 5 : 1);
       for (const p of ripe) {
         add(s.larder, s.plots[p.id]!.crop!, 2);
         s.plots[p.id] = { crop: null, growth: 0 };
@@ -366,6 +371,8 @@ export class Game implements Env {
     s.hour = 5.35;
     s.phase = 'day';
     s.servedTonight = [];
+    s.cast = castNight(s);
+    this.service.prepare();
     this.kitchen.heat = 0;
     const b = kitchenPoint(K.bed.x - 1.35, K.bed.z + 0.5);
     this.seat = null;
@@ -379,13 +386,18 @@ export class Game implements Env {
     this.refreshCrops();
     this.larder.sync(s.larder);
     this.lanterns.rich = s.rich;
-    this.scenery.setBloom(has('bloom') ? 1 : 0);
+    this.scenery.setBloom(this.gift('bloom'));
     this.moveTo(7.1, 17);
     this.later(6.5, () => this.rig.inShot && this.rig.to(null, 4));
     if (!lines.length) lines.push(['The fog has gone back down. Everything is where you left it, only taller.', 'A quiet night. The potatoes used it well.', 'Morning. The alpacas have been up for hours and would like you to know.'][s.day % 3]!);
     this.ui.dawn(`Day ${s.day}`, lines, 6 + lines.length * 2.4);
     if (s.active.length) this.play('blessing');
     this.saveNow();
+  }
+
+  /** Strength of a blessing today: 0, a token 0.4, or full. */
+  private gift(id: string): number {
+    return this.state.active.includes(id) ? 1 : this.state.active.includes(`${id}~`) ? 0.4 : 0;
   }
 
   private tick(dt: number) {
@@ -417,7 +429,7 @@ export class Game implements Env {
 
     const v = this.service.nearest(p);
     if (v) {
-      const at = v.g.root.position.clone().add(V(0, 1.75, 0));
+      const at = v.g.speechPoint(V(0, 0, 0)).add(V(0, 0.3, 0));
       if (carrying && v.phase === 'ordered') out.push({ pos: at, label: `Serve ${v.def.name}`, sub: carrying.name, act: () => void this.service.serve(v), rank: -3 });
       else if (carrying) out.push({ pos: at, label: `Ask what ${v.def.name} would like`, act: () => this.service.greet(v), rank: -3 });
       else out.push({ pos: at, label: `Talk with ${v.def.name}`, act: () => this.service.greet(v), rank: v.phase === 'waiting' ? -2 : 0.6 });
@@ -769,7 +781,7 @@ export class Game implements Env {
     const L = this.light;
     const t = this.time;
     const playing = this.mode === 'play';
-    L.clarity = damp(L.clarity, playing && s.active.includes('clear-stars') ? 1 : 0, 0.6, dt);
+    L.clarity = damp(L.clarity, playing ? this.gift('clear-stars') : 0, 0.6, dt);
     const cam = this.rig.camera;
     const fwd = cam.getWorldDirection(new THREE.Vector3());
     L.apply(hour, t, V(cam.position.x + fwd.x * 17, 5, cam.position.z + fwd.z * 17));
@@ -779,13 +791,14 @@ export class Game implements Env {
     if (s.phase !== 'day' && playing) this.kitchen.heat = damp(this.kitchen.heat, 1, 0.5, dt);
     this.kitchen.update(dt, t, L.night, this.rig.underRoof);
     this.lanterns.setKitchenGlow(L.night, this.kitchen.heat * (0.25 + L.night * 0.75));
-    const warm = playing && s.active.includes('warm-spring') ? 1 : 0;
+    const warm = playing ? this.gift('warm-spring') : 0;
     this.spring.update(dt, warm, L.hor);
     windUniform.value += dt * (0.8 + Math.sin(t * 0.13) * 0.25);
-    const rain = playing && s.active.includes('rain') && s.phase === 'day' ? 1 : 0;
+    const rain = playing && s.phase === 'day' ? this.gift('rain') : 0;
     this.rainK = damp(this.rainK, rain, 0.8, dt);
     setSlot(Slot.Weather, this.rainK, 0, 0, 0);
-    this.post.exposure = L.exposure;
+    this.post.exposure = L.exposure * (0.94 + L.night * 0.06);
+    this.post.bloom = 0.26 + L.night * 0.29;
     this.post.night = L.night;
 
     const P = this.par;
@@ -805,12 +818,12 @@ export class Game implements Env {
         const z = q.z + (r() - 0.5) * 18;
         P.emit({ pos: V(x, groundAt(x, z) + 0.4 + r() * 1.3, z), size: 0.035, kind: 2, alpha: 0.9, life: 4.5, color: 0xd9f08a, vel: V((r() - 0.5) * 0.4, 0.08, (r() - 0.5) * 0.4) });
       }
-      if (this.rainK > 0.4 && s.hour < 10) for (let i = 0; i < 5; i++) {
+      if (this.rainK > 0.2 && s.hour < 10) for (let i = 0; i < 5; i++) {
         const x = cam.position.x + fwd.x * 6 + (r() - 0.5) * 14;
         const z = cam.position.z + fwd.z * 6 + (r() - 0.5) * 14;
         P.emit({ pos: V(x, this.player.pos.y + 5 + r() * 2, z), size: 0.02, kind: 1, alpha: 0.55, life: 1.1, color: 0xcfe2ee, gravity: 5, vel: V(0.1, -2.6, 0.1) });
       }
-      if (s.active.includes('bloom') && playing && r() < n * 5) {
+      if (this.gift('bloom') && playing && r() < n * 5) {
         const x = this.player.pos.x + (r() - 0.5) * 16;
         const z = this.player.pos.z + (r() - 0.5) * 14;
         P.emit({ pos: V(x, groundAt(x, z) + 1.6, z), size: 0.05, kind: 1, alpha: 0.95, life: 5, color: r() < 0.5 ? 0xffb8d2 : 0xfff0c8, vel: V(0.35, -0.2, 0.2) });

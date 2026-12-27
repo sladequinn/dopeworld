@@ -184,6 +184,12 @@ export class UI {
     this.onKeyAct = go;
   }
 
+  /** Several short remarks in a row, then the options. */
+  say(who: string, lines: string[], opts: { label: string; act: () => void; alt?: boolean }[], i = 0) {
+    if (i >= lines.length - 1) return this.talk(who, lines[i] ?? '', opts);
+    this.talk(who, lines[i]!, [{ label: 'Go on', act: () => this.say(who, lines, opts, i + 1) }]);
+  }
+
   talk(who: string, text: string, opts: { label: string; act: () => void; alt?: boolean }[]) {
     const say = h('div', 'say');
     const box = this.show(h('div', 'panel talk on', h('div', 'in', h('div', 'who', who), say, h('div', 'row', ...opts.map((o, i) => button(o.alt ? 'btn alt' : 'btn', o.label, o.act, i === 0 ? 'E' : undefined))))));
@@ -288,7 +294,7 @@ export class UI {
     if (tab === 'Potatoes') {
       page.append(h('div', 'grid', ...TUBERS.map((t) => entry(s.found.includes(t.id), pic(t.id), t.name, t.meaning, `${t.note} ${t.taste}`, `Something grows on ${levelNames[t.home[0]]}.`)), ...HERBS.map((t) => entry(s.found.includes(t.id), pic(t.id), t.name, 'herb', t.note, 'A herb, by the kitchen.'))));
     } else if (tab === 'Dishes') {
-      page.append(h('div', 'grid', ...DISHES.map((d) => entry(s.dishes.includes(d.id), dot(d.look.sauce), d.name, d.tags.filter((x) => x !== 'tea').join(', '), d.blurb, `Try ${d.wants.map((w) => (w.includes('*') ? 'any tuber' : w.slice(0, 2).map((x) => (s.found.includes(x) ? nameOf(x) : 'something new')).join(' or '))).join(' with ')}.`))));
+      page.append(h('div', 'grid', ...DISHES.map((d) => entry(s.dishes.includes(d.id), dot(d.look.sauce), d.name, d.tags.filter((x) => x !== 'tea').slice(0, 3).join(', '), d.blurb, `Try ${d.wants.map((w) => (w.includes('*') ? 'any tuber' : w.slice(0, 2).map((x) => (s.found.includes(x) ? nameOf(x) : 'something new')).join(' or '))).join(' with ')}.`))));
     } else if (tab === 'Guests') {
       page.append(h('div', 'grid', ...guests.map((g) => {
         const n = s.met[g.id] ?? 0;

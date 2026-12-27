@@ -132,7 +132,7 @@ export class Dig implements Activity {
       const m = tuberMesh(def, 1);
       const a = (i / n) * TAU + r() * 0.8 + 0.5;
       const q = giant ? 0.02 : 0.1 + r() * 0.12;
-      const s = giant ? 2.4 : 0.86 + r() * 0.34;
+      const s = giant ? 1.4 + st.giant! : 0.86 + r() * 0.34;
       m.scale.setScalar(s);
       m.rotation.set(r() * 0.8 - 0.4, r() * TAU, r() * 0.5 - 0.25);
       const top = 0.125 - r() * 0.03;

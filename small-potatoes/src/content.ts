@@ -112,28 +112,29 @@ export interface Dish {
   look: { style: 'sauced' | 'stew' | 'layers' | 'roast' | 'rings' | 'cup' | 'medley'; sauce: string; garnish: string };
 }
 export const DISHES: Dish[] = [
-  { id: 'papa-huancaina', name: 'Papa a la huancaína', blurb: 'Yellow potatoes under a silky ají amarillo and cheese sauce.', wants: [['amarilla', 'peruanita']], steps: ['peel', 'chop', 'stir', 'plate'], tags: ['creamy', 'yellow', 'warm'], look: { style: 'sauced', sauce: '#f2b632', garnish: '#3c2a3a' } },
-  { id: 'ocopa', name: 'Ocopa', blurb: 'Potatoes in a green cloak of huacatay and toasted peanuts.', wants: [['peruanita', 'amarilla', 'huayro'], ['huacatay']], steps: ['chop', 'stir', 'plate'], tags: ['herbal', 'nutty', 'bold'], look: { style: 'sauced', sauce: '#8f9d3c', garnish: '#f4e4c4' } },
-  { id: 'causa', name: 'Causa', blurb: 'Cool layers of whipped potato, lime and avocado, stacked like a sunset.', wants: [['amarilla'], ['puma-maki', 'peruanita', 'camote', 'queqorani', 'qachun-waqachi']], steps: ['peel', 'stir', 'plate'], tags: ['bright', 'creamy', 'tangy'], look: { style: 'layers', sauce: '#f6cd3e', garnish: '#a8c457' } },
-  { id: 'locro', name: 'Locro', blurb: 'Squash and potato stew, thick enough to lean on.', wants: [['huayro', 'peruanita', 'amarilla'], ['huayro', 'camote', 'mashua', 'puma-maki']], steps: ['peel', 'chop', 'stir', 'plate'], tags: ['hearty', 'warm', 'earthy'], look: { style: 'stew', sauce: '#e08c2a', garnish: '#f6ecc8' } },
-  { id: 'huatia', name: 'Huatia', blurb: 'Whole tubers baked under hot earth and clay, broken open by hand.', wants: [['*'], ['*'], ['muna', 'huacatay', '*']], steps: ['oven', 'plate'], tags: ['smoky', 'earthy', 'hearty', 'wild'], look: { style: 'roast', sauce: '#6b4a2e', garnish: '#6f9a5c' } },
-  { id: 'olluquito', name: 'Olluquito', blurb: 'Matchstick ollucos tossed bright and quick in the pan.', wants: [['olluco']], steps: ['chop', 'stir', 'plate'], tags: ['crisp', 'bright', 'warm'], look: { style: 'medley', sauce: '#e2c24a', garnish: '#4f8a3c' } },
-  { id: 'picante-de-papa', name: 'Picante de papa', blurb: 'Potatoes in a brick-red panca pepper sauce, more warm than fierce.', wants: [['huayro', 'puma-maki', 'qachun-waqachi'], ['mashua', 'huayro', 'oca']], steps: ['peel', 'chop', 'stir', 'plate'], tags: ['peppery', 'warm', 'bold'], look: { style: 'sauced', sauce: '#b8432a', garnish: '#e8d9a8' } },
-  { id: 'picarones', name: 'Picarones', blurb: 'Sweet potato rings, crisp outside, with dark cane syrup.', wants: [['camote']], steps: ['peel', 'stir', 'oven', 'plate'], tags: ['sweet', 'warm'], look: { style: 'rings', sauce: '#6d2f12', garnish: '#d98a34' } },
-  { id: 'mate-de-muna', name: 'Mate de muña', blurb: 'Hot mountain mint tea.', wants: [['muna']], steps: ['pour'], tags: ['minty', 'calm', 'tea'], look: { style: 'cup', sauce: '#9caa4c', garnish: '#6f9a5c' } },
-  { id: 'te-hierba-luisa', name: 'Té de hierba luisa', blurb: 'Lemongrass tea, clear as a bell.', wants: [['hierba-luisa']], steps: ['pour'], tags: ['citrus', 'bright', 'tea'], look: { style: 'cup', sauce: '#d8c65a', garnish: '#93b558' } },
-  { id: 'manzanilla-tea', name: 'Manzanilla', blurb: 'Chamomile tea with small floating suns.', wants: [['manzanilla']], steps: ['pour'], tags: ['floral', 'calm', 'tea'], look: { style: 'cup', sauce: '#e3b53c', garnish: '#fffaf0' } },
+  { id: 'papa-huancaina', name: 'Papa a la huancaína', blurb: 'Yellow potatoes under a silky ají amarillo and cheese sauce.', wants: [['amarilla', 'peruanita']], steps: ['peel', 'chop', 'stir', 'plate'], tags: ['creamy', 'yellow', 'warm', 'golden', 'savory'], look: { style: 'sauced', sauce: '#f2b632', garnish: '#3c2a3a' } },
+  { id: 'ocopa', name: 'Ocopa', blurb: 'Potatoes in a green cloak of huacatay and toasted peanuts.', wants: [['peruanita', 'amarilla', 'huayro'], ['huacatay']], steps: ['chop', 'stir', 'plate'], tags: ['herbal', 'nutty', 'bold', 'savory', 'homely'], look: { style: 'sauced', sauce: '#8f9d3c', garnish: '#f4e4c4' } },
+  { id: 'causa', name: 'Causa', blurb: 'Cool layers of whipped potato, lime and avocado, stacked like a sunset.', wants: [['amarilla'], ['puma-maki', 'peruanita', 'camote', 'queqorani', 'qachun-waqachi']], steps: ['peel', 'stir', 'plate'], tags: ['bright', 'creamy', 'tangy', 'layered', 'fresh', 'light', 'cold'], look: { style: 'layers', sauce: '#f6cd3e', garnish: '#a8c457' } },
+  { id: 'locro', name: 'Locro', blurb: 'Squash and potato stew, thick enough to lean on.', wants: [['huayro', 'peruanita', 'amarilla'], ['huayro', 'camote', 'mashua', 'puma-maki']], steps: ['peel', 'chop', 'stir', 'plate'], tags: ['hearty', 'warm', 'earthy', 'brothy', 'mild', 'steaming', 'homely'], look: { style: 'stew', sauce: '#e08c2a', garnish: '#f6ecc8' } },
+  { id: 'huatia', name: 'Huatia', blurb: 'Whole tubers baked under hot earth and clay, broken open by hand.', wants: [['*'], ['*'], ['muna', 'huacatay', '*']], steps: ['oven', 'plate'], tags: ['smoky', 'earthy', 'hearty', 'wild', 'shared', 'surprising'], look: { style: 'roast', sauce: '#6b4a2e', garnish: '#6f9a5c' } },
+  { id: 'olluquito', name: 'Olluquito', blurb: 'Matchstick ollucos tossed bright and quick in the pan.', wants: [['olluco']], steps: ['chop', 'stir', 'plate'], tags: ['crisp', 'bright', 'warm', 'savory', 'stringy', 'fresh'], look: { style: 'medley', sauce: '#e2c24a', garnish: '#4f8a3c' } },
+  { id: 'picante-de-papa', name: 'Picante de papa', blurb: 'Potatoes in a brick-red panca pepper sauce, more warm than fierce.', wants: [['huayro', 'puma-maki', 'qachun-waqachi'], ['mashua', 'huayro', 'oca']], steps: ['peel', 'chop', 'stir', 'plate'], tags: ['peppery', 'warm', 'bold', 'spicy', 'hot', 'hearty'], look: { style: 'sauced', sauce: '#b8432a', garnish: '#e8d9a8' } },
+  { id: 'picarones', name: 'Picarones', blurb: 'Sweet potato rings, crisp outside, with dark cane syrup.', wants: [['camote']], steps: ['peel', 'stir', 'oven', 'plate'], tags: ['sweet', 'warm', 'orange', 'crispy', 'surprising'], look: { style: 'rings', sauce: '#6d2f12', garnish: '#d98a34' } },
+  { id: 'mate-de-muna', name: 'Mate de muña', blurb: 'Hot mountain mint tea.', wants: [['muna']], steps: ['pour'], tags: ['minty', 'calm', 'tea', 'herbal', 'steaming', 'quiet', 'hot'], look: { style: 'cup', sauce: '#9caa4c', garnish: '#6f9a5c' } },
+  { id: 'te-hierba-luisa', name: 'Té de hierba luisa', blurb: 'Lemongrass tea, clear as a bell.', wants: [['hierba-luisa']], steps: ['pour'], tags: ['citrus', 'bright', 'tea', 'light', 'steaming', 'herbal'], look: { style: 'cup', sauce: '#d8c65a', garnish: '#93b558' } },
+  { id: 'manzanilla-tea', name: 'Manzanilla', blurb: 'Chamomile tea with small floating suns.', wants: [['manzanilla']], steps: ['pour'], tags: ['floral', 'calm', 'tea', 'mild', 'steaming', 'quiet', 'herbal'], look: { style: 'cup', sauce: '#e3b53c', garnish: '#fffaf0' } },
 ];
 
-export const BLESSINGS: Record<string, { name: string; dawn: string }> = {
-  rain: { name: 'Soft rain', dawn: 'It rained only on your terraces. The soil is dark and pleased with itself.' },
-  bloom: { name: 'Overnight bloom', dawn: 'Every terrace has flowered at once. The bees have called a meeting.' },
-  glow: { name: 'Richer light', dawn: 'The lanterns kept a little of last night. They will burn warmer from now on.' },
-  giant: { name: 'One enormous potato', dawn: 'Something is lifting the soil on the low terrace. It is either a potato or a hill.' },
-  'rare-seed': { name: 'A folded seed packet', dawn: 'A cloth pouch on the counter: seed potatoes you have never planted.' },
-  'warm-spring': { name: 'A warmer spring', dawn: 'The spring is running hot and turquoise. The capybaras have not moved since dawn.' },
-  'clear-stars': { name: 'Clear stars', dawn: 'Someone polished the sky. Look up tonight for the llama in the Milky Way.' },
-  'helpful-llama': { name: 'An industrious llama', dawn: 'The llama has already dug a row and stacked it by the kitchen. She expects no thanks. She expects some thanks.' },
+/** `dawn` is the full gift; `small` is the token a spirit leaves on early visits. */
+export const BLESSINGS: Record<string, { name: string; dawn: string; small: string }> = {
+  rain: { name: 'Soft rain', dawn: 'It rained only on your terraces. The soil is dark and pleased with itself.', small: 'A light drizzle stopped by before dawn, on your terraces only.' },
+  bloom: { name: 'Overnight bloom', dawn: 'Every terrace has flowered at once. The bees have called a meeting.', small: 'A few flowers have opened that were not there yesterday.' },
+  glow: { name: 'Richer light', dawn: 'The lanterns kept a little of last night. They will burn warmer from now on.', small: 'The lanterns are burning a shade warmer than you left them.' },
+  giant: { name: 'One enormous potato', dawn: 'Something is lifting the soil on the low terrace. It is either a potato or a hill.', small: 'One potato on the low terrace has been given ideas.' },
+  'rare-seed': { name: 'A folded seed packet', dawn: 'A cloth pouch on the counter: seed potatoes you have never planted.', small: 'There is a single unfamiliar seed potato on the counter, sitting very upright.' },
+  'warm-spring': { name: 'A warmer spring', dawn: 'The spring is running hot and turquoise. The capybaras have not moved since dawn.', small: 'The spring is a little warmer. The capybaras noticed first.' },
+  'clear-stars': { name: 'Clear stars', dawn: 'Someone polished the sky. Look up tonight for the llama in the Milky Way.', small: 'The fog has promised to keep lower tonight.' },
+  'helpful-llama': { name: 'An industrious llama', dawn: 'The llama has already dug a row and stacked it by the kitchen. She expects no thanks. She expects some thanks.', small: 'The llama has brought one potato to the kitchen, unasked, and is waiting to be told how good she is.' },
 };
 
 export const tuber = (id: string) => TUBERS.find((t) => t.id === id);

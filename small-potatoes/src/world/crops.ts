@@ -11,7 +11,7 @@ export interface PlotView {
   crop: string | null;
   /** 0 just sown .. 1 ready. */
   growth: number;
-  giant?: boolean;
+  giant?: number;
 }
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -61,7 +61,7 @@ export class Crops {
       const jz = (noise2(i * 5.3, 9.7) - 0.5) * 0.1;
       const hide = p.id === hidden;
       if (v.crop && !hide) {
-        const k = v.giant ? 2.1 : 0.72 + v.growth * 0.28;
+        const k = v.giant ? 1.2 + v.giant * 0.9 : 0.72 + v.growth * 0.28;
         this.mounds.setMatrixAt(i, M.compose(new THREE.Vector3(p.x + jx, p.y + 0.01, p.z + jz), Q.setFromAxisAngle(Y, i * 1.9), new THREE.Vector3(k, k * 0.42, k)));
       } else this.mounds.setMatrixAt(i, ZERO);
       if (!v.crop || hide) return;
@@ -78,7 +78,7 @@ export class Crops {
         this.giant.visible = true;
         this.giant.position.set(p.x + 0.12, p.y + 0.18, p.z + 0.42);
         this.giant.rotation.set(0.3, 0.7, 0.2);
-        this.giant.scale.setScalar(4.6);
+        this.giant.scale.setScalar(1 + v.giant * 3.6);
       }
     });
     for (const m of [...this.young.values(), ...this.grown.values()]) {

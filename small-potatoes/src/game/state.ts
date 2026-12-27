@@ -5,7 +5,8 @@ import { noise2 } from '../core/math';
 export interface PlotState {
   crop: string | null;
   growth: number;
-  giant?: boolean;
+  /** 1 enormous, 0.5 merely ambitious. */
+  giant?: number;
 }
 export type Quality = 'auto' | 'low' | 'medium' | 'high';
 export interface Settings {
@@ -19,7 +20,7 @@ export interface Carry {
   parts: string[];
 }
 export interface GameState {
-  v: 2;
+  v: 3;
   day: number;
   hour: number;
   phase: 'day' | 'dusk' | 'night';
@@ -29,13 +30,17 @@ export interface GameState {
   found: string[];
   dishes: string[];
   met: Record<string, number>;
+  /** Day of each guest's last visit. */
+  lastSeen: Record<string, number>;
   blessingsSeen: string[];
   /** Working today. */
   active: string[];
-  /** Left last night, arriving at dawn. */
+  /** Left last night, arriving at dawn. A trailing `~` marks the smaller, first-visits form. */
   pending: string[];
   rich: number;
   servedTonight: string[];
+  /** Who will come this evening, settled each morning so they can be built in time. */
+  cast: string[];
   carrying: Carry | null;
   hints: string[];
   pos: [number, number];
@@ -53,15 +58,15 @@ export function fresh(): GameState {
     plots[p.id] = { crop: empty ? null : crop, growth: empty ? 0 : n > 0.62 ? 0.35 + n * 0.4 : 1 };
   });
   return {
-    v: 2, day: 1, hour: 7.6, phase: 'day', plots, basket: {}, larder: { amarilla: 3, huayro: 2, muna: 2, huacatay: 1 }, found: ['muna', 'huacatay'], dishes: [], met: {}, blessingsSeen: [], active: [], pending: [], rich: 0,
-    servedTonight: [], carrying: null, hints: [], pos: [1.6, 24.6],
+    v: 3, day: 1, hour: 7.6, phase: 'day', plots, basket: {}, larder: { amarilla: 4, huayro: 2, 'puma-maki': 1, muna: 2, huacatay: 1 }, found: ['muna', 'huacatay'], dishes: [], met: {}, lastSeen: {}, blessingsSeen: [], active: [], pending: [], rich: 0,
+    servedTonight: [], cast: [], carrying: null, hints: [], pos: [1.6, 24.6],
   };
 }
 
 export function load(): GameState | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null;
-    if (!s || s.v !== 2) return null;
+    if (!s || s.v !== 3) return null;
     return { ...fresh(), ...s, plots: { ...fresh().plots, ...s.plots } };
   } catch {
     return null;

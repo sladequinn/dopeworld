@@ -69,10 +69,17 @@ export class Rig {
     this.focus.z = damp(this.focus.z, aim.z, 9, dt);
     this.focus.y = damp(this.focus.y, aim.y, 5, dt);
     const inside = onDeck(player.x, player.z);
-    const want = inside ? Math.min(this.dist, 5.2) : this.dist;
+    const want = inside ? Math.min(this.dist, 4.6) : this.dist;
     this.shownDist = damp(this.shownDist, want, 4, dt);
     const cp = Math.cos(this.pitch);
     const pos = new THREE.Vector3(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).multiplyScalar(this.shownDist).add(this.focus);
+    if (inside && pos.z < player.z) {
+      // Behind the counter: stay inside the back wall and look down past the open roof.
+      const z = Math.max(pos.z, KITCHEN.z - KITCHEN.d / 2 + 0.35);
+      pos.y += (z - pos.z) * 0.62;
+      pos.z = z;
+      pos.x = clamp(pos.x, KITCHEN.x - KITCHEN.w / 2 + 0.4, KITCHEN.x + KITCHEN.w / 2 - 0.4);
+    }
     let lift = 0;
     for (const k of [0.45, 0.7, 1]) {
       const x = this.focus.x + (pos.x - this.focus.x) * k;
