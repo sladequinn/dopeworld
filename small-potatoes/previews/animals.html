@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Small Potatoes: the animals</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --ink: #33241c;
+        --paper: #f6ecd6;
+        --red: #a8232f;
+        --gold: #e2a02c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #9fc9cf;
+        color: var(--ink);
+        font: 14px/1.4 ui-rounded, 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+      }
+      canvas { display: block; }
+      #panel {
+        position: fixed;
+        left: 16px;
+        top: 16px;
+        width: 272px;
+        max-height: calc(100vh - 32px);
+        overflow: auto;
+        padding: 14px 16px 16px;
+        background: var(--paper);
+        border-radius: 14px;
+        border-top: 7px solid var(--red);
+        box-shadow: 0 -1px 0 6px inset rgb(226 160 44 / 90%), 0 10px 30px rgb(30 20 40 / 28%);
+      }
+      body.bare #panel { display: none; }
+      h1 { margin: 6px 0 8px; font-size: 19px; }
+      h2 { margin: 14px 0 6px; font-size: 13px; font-weight: 700; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; }
+      button {
+        padding: 6px 11px;
+        border: 1.5px solid rgb(51 36 28 / 28%);
+        border-radius: 9px;
+        background: #fffaf0;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover { border-color: var(--red); }
+      button:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+      button[aria-pressed='true'] { background: var(--red); border-color: var(--red); color: #fff6e4; }
+      label { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px; margin-top: 8px; }
+      input[type='range'] { width: 100%; accent-color: var(--red); }
+      #says { min-height: 40px; margin: 8px 0 0; }
+      #stats { margin: 12px 0 0; font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <div id="panel">
+      <h1>The animals</h1>
+      <div class="row" id="kinds"></div>
+      <h2>Behavior</h2>
+      <div class="row" id="behaviors"></div>
+      <p id="says"></p>
+      <label>Time <input id="night" type="range" min="0" max="1" step="0.01" value="0" /></label>
+      <label id="loadRow">Load <input id="load" type="range" min="0" max="1" step="0.01" value="1" /></label>
+      <h2>Try</h2>
+      <div class="row">
+        <button id="shuffle" type="button">New coats</button>
+        <button id="come" type="button">Call them over</button>
+        <button id="spin" type="button" aria-pressed="false">Turntable</button>
+      </div>
+      <p id="stats"></p>
+    </div>
+    <script type="module" src="./animals.ts"></script>
+  </body>
+</html>
