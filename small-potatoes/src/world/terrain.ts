@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, fbm, noise2, rng, smooth } from '../core/math';
 import { at, blob, merge, paint, softBox } from './geo';
 import {
-  ALL_STAIRS, bedMask, BED_HALF, BEDS, CHANNEL_X, FLYING, FLY_DEPTH, FLY_SPACING, GATE, groundAt, halfWidth, KITCHEN, LEVELS, naturalHeight,
+  ALL_STAIRS, bedMask, BED_HALF, BEDS, CHANNEL_X, FLYING, FLY_DEPTH, FLY_SPACING, GATE, groundAt, halfWidth, KITCHEN, LEVELS, naturalHeight, type BedDef,
   OBSTACLES, onDeck, pathDistance, sAt, SPRING, TOP_S, wildness, zAt, BOTTOM_S,
 } from './layout';
 import { noiseTex, surf } from './materials';
@@ -12,14 +12,16 @@ function groundMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   m.onBeforeCompile = (s) => {
     s.uniforms.uNoise = { value: noiseTex };
+    s.uniforms.uHole = digHole;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec4 aMask; varying vec4 vMask; varying vec3 vP; varying float vNy;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMask = aMask; vP = (modelMatrix * vec4(position, 1.0)).xyz; vNy = normal.y;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec4 vMask; varying vec3 vP; varying float vNy; uniform sampler2D uNoise; float gH; float gR;`)
+      .replace('#include <common>', `#include <common>\nvarying vec4 vMask; varying vec3 vP; varying float vNy; uniform sampler2D uNoise; uniform vec3 uHole; float gH; float gR;`)
       .replace(
         '#include <color_fragment>',
         `{
+        if (distance(vP.xz, uHole.xy) < uHole.z) discard;
         vec4 a = texture2D(uNoise, vP.xz * 0.21);
         vec4 b = texture2D(uNoise, vP.xz * 0.043 + 0.3);
         vec4 c = texture2D(uNoise, vP.xz * 0.9);
@@ -65,6 +67,17 @@ function groundMaterial(): THREE.MeshStandardMaterial {
       );
   };
   return m;
+}
+
+/** Circle (x, z, radius) cut out of the ground while a plant is being dug, so a deformable patch can take its place. */
+export const digHole = { value: new THREE.Vector3(0, 0, 0) };
+
+/** Height of tilled soil above the terrace floor. */
+export function bedSurface(b: BedDef, x: number, s: number): number {
+  const o = (s - b.s) / BED_HALF;
+  const furrow = Math.cos(((o * BED_HALF) / 1.12) * Math.PI * 2 + Math.PI) * 0.5 + 0.5;
+  const rim = clamp((1 - Math.abs(o)) * 5) * clamp(Math.min(x - b.x0, b.x1 - x) / 0.42);
+  return 0.02 + rim * (0.05 + furrow * 0.12 + (noise2(x * 5, s * 5, 9) - 0.5) * 0.06);
 }
 
 export const ground = groundMaterial();
@@ -363,9 +376,8 @@ export class Terrain {
         const x = b.x0 + (i / nx) * (b.x1 - b.x0);
         const o = (j / nz) * 2 - 1;
         const s = b.s + o * BED_HALF;
-        const furrow = Math.cos((o * BED_HALF / 1.12) * Math.PI * 2 + Math.PI) * 0.5 + 0.5;
-        const rim = Math.min(1, (1 - Math.abs(o)) * 5) * Math.min(1, Math.min(i, nx - i) / 3);
-        pos.push(x, y + 0.02 + rim * (0.05 + furrow * 0.12 + (noise2(x * 5, s * 5, 9) - 0.5) * 0.06), zAt(s, x));
+        const furrow = Math.cos(((o * BED_HALF) / 1.12) * Math.PI * 2 + Math.PI) * 0.5 + 0.5;
+        pos.push(x, y + bedSurface(b, x, s), zAt(s, x));
         mask.push(0, 1, 0.72 + furrow * 0.32, 0);
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
