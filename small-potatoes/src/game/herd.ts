@@ -41,6 +41,7 @@ export class Herd {
   private weeds: THREE.InstancedMesh;
   private finds = new Map<string, THREE.Mesh>();
   private glint = 0;
+  private parted: { x: number; z: number } | null = null;
   private bedtime = false;
   private quietUntil = 0;
 
@@ -96,6 +97,11 @@ export class Herd {
 
   // ---- what the farm looks like after a chore
 
+  /** Folds the weeds away from a plant being worked on, so they never stand between the hands and the camera. */
+  part(at: { x: number; z: number } | null) {
+    this.parted = at;
+    this.sync();
+  }
   /** Brings weeds, finds and marked plants in line with the save. */
   sync() {
     const s = this.env.state;
@@ -105,7 +111,7 @@ export class Herd {
         const on = s.weeds.includes(b.id);
         const x = b.x0 + 0.5 + ((k + noise2(i * 3.1, k * 2.3)) / 9.5) * (b.x1 - b.x0 - 0.8);
         const z = zAt(b.s + BED_HALF * (0.72 + noise2(k * 1.9, i) * 0.4), x);
-        const q = on ? 0.8 + noise2(k * 5.1, i * 2.2) * 0.8 : 0;
+        const q = on && !(this.parted && Math.hypot(x - this.parted.x, z - this.parted.z) < 1.15) ? 0.8 + noise2(k * 5.1, i * 2.2) * 0.8 : 0;
         m.makeRotationY(k * 2.1 + i).scale(V(q, q, q)).setPosition(x, LEVELS[b.level]!.h + 0.1, z);
         this.weeds.setMatrixAt(i * 9 + k, m);
       }

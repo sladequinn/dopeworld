@@ -114,7 +114,7 @@ export class Kitchen {
     const weave = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.7 });
     const cloth = [11, 23, 37, 52].map((s) => surf({ kind: 'cloth', color: 0xffffff, map: textileTexture(s), side: THREE.DoubleSide, bump: 0.8, scale: 1.2 }));
-    for (const m of [wood, plain, weave, ...cloth]) this.cutaway(m);
+    for (const m of [wood, plain, weave, clay, ...cloth]) this.cutaway(m);
     const b = new Builder();
     const woods = [0xa07a55, 0x8d6846, 0xad8560, 0x7f5c3f];
     const hw = KITCHEN.w / 2;

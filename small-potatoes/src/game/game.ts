@@ -565,6 +565,7 @@ export class Game implements Env {
   private finish() {
     this.activity?.dispose();
     this.activity = null;
+    this.herd.part(null);
     this.ui.showHud(true);
     this.cook.pose = 'free';
     this.player.sync(0, true);
@@ -575,6 +576,7 @@ export class Game implements Env {
   }
 
   dig(plot: PlotPos) {
+    this.herd.part(plot);
     this.start(
       new Dig(this, plot, (got) => {
         if (!got) return;
@@ -596,6 +598,7 @@ export class Game implements Env {
         take(this.state, id);
         this.larder.sync(this.state.larder);
         const t = tuber(id)!;
+        this.herd.part(plot);
         this.start(
           new Plant(this, plot, id, () => {
             this.state.plots[plot.id] = { crop: id, growth: 0 };
