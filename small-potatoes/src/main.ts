@@ -1,32 +1,54 @@
 import * as THREE from 'three';
-import { installAtmosphere, setSlot, Slot } from './world/atmosphere';
-import { Post } from './core/post';
+import { installAtmosphere } from './world/atmosphere';
+
 installAtmosphere();
-const { Daylight } = await import('./world/daylight');
-const { Sky } = await import('./world/sky');
-const { Terrain } = await import('./world/terrain');
-const { Kitchen } = await import('./world/kitchen'); const { Lanterns } = await import('./world/lanterns'); const { Scenery, Spring } = await import('./world/scenery'); const { Crops, LarderView } = await import('./world/crops'); const { Particles } = await import('./world/particles');
-const canvas = document.getElementById('view') as HTMLCanvasElement;
-document.body.style.margin = '0';
-const gl = new THREE.WebGLRenderer({ canvas, antialias: false });
-gl.shadowMap.enabled = true;
-gl.setSize(innerWidth, innerHeight);
-const post = new Post(gl);
-post.resize(innerWidth, innerHeight);
-const scene = new THREE.Scene();
-const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 900);
-const light = new Daylight(scene);
-const sky = new Sky();
-const ter = new Terrain();
-const kit = new Kitchen(), lan = new Lanterns(), scen = new Scenery(), spr = new Spring(), crops = new Crops(), par = new Particles(); new LarderView(kit.larder).sync({amarilla:9,huayro:7,camote:5,olluco:12,'puma-maki':6,oca:8,peruanita:9});
-crops.sync((p) => ({ crop: p.bed.crop[p.col % p.bed.crop.length]!, growth: p.col % 5 === 2 ? 0.4 : 1 }));
-scene.add(sky.root, ter.root, kit.root, lan.root, scen.root, spr.root, crops.root, par.mesh);
-(window as any).shot = (hour: number, p: number[], t: number[]) => {
-  cam.position.set(p[0]!, p[1]!, p[2]!); cam.lookAt(t[0]!, t[1]!, t[2]!);
-  light.apply(hour, 30, new THREE.Vector3(0, 5, 2)); sky.update(30, light);
-  for (let i=0;i<40;i++) lan.update(0.1, 3+i*.1, hour, light.night); kit.heat = hour > 17 ? 1 : 0; for (let i=0;i<20;i++) kit.update(.1, 3, light.night, false); lan.setKitchenGlow(light.night, kit.heat); spr.update(.1, 0, light.hor); for(let i=0;i<60;i++){ par.light.copy(light.cloudLit).multiplyScalar(.7); par.emit({pos:new THREE.Vector3(-15,5.4,-1), spread:2.4, size:1.3, grow:.5, alpha:.16, life:4}); par.update(.07, cam.position);} void setSlot; void Slot;
-  post.exposure = light.exposure; post.night = light.night;
-  const t0 = performance.now(); const i = post.render(scene, cam, 1); gl.getContext().finish();
-  return { ...i, ms: performance.now() - t0 };
-};
-(window as any).ready = true;
+
+/** Hooks for screenshots and testing: `__sp.manual = true` stops the clock, `__sp.advance(s)` steps it. */
+interface Debug {
+  manual: boolean;
+  advance(seconds: number, step?: number): void;
+  game: unknown;
+}
+
+async function boot() {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
+  const ui = document.getElementById('ui') as HTMLElement;
+  let gl: THREE.WebGLRenderer;
+  try {
+    gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  } catch {
+    ui.innerHTML = '<div class="load">This kitchen needs WebGL 2, which this browser has switched off.</div>';
+    return;
+  }
+  const { Game } = await import('./game/game');
+  const game = new Game(gl, canvas, ui);
+  const dbg: Debug = {
+    manual: false,
+    game,
+    advance(seconds, step = 1 / 30) {
+      for (let t = 0; t < seconds - 1e-6; t += step) game.update(Math.min(step, seconds - t));
+      game.render();
+    },
+  };
+  (window as unknown as { __sp: Debug }).__sp = dbg;
+  game.update(1 / 60);
+  game.render();
+  game.ui.loaded();
+  let last = performance.now();
+  const loop = (now: number) => {
+    requestAnimationFrame(loop);
+    const real = (now - last) / 1000;
+    last = now;
+    if (dbg.manual) return;
+    // Slow frames are split so walking and particles stay correct on modest machines.
+    let left = Math.min(real, 0.25);
+    while (left > 0.0005) {
+      const d = Math.min(left, 0.05);
+      game.update(d);
+      left -= d;
+    }
+    game.measured(real, game.render());
+  };
+  requestAnimationFrame(loop);
+}
+void boot();

@@ -77,6 +77,12 @@ export class Player {
         if (!this.open(q.x, q.y)) return false;
         const g = groundAt(q.x, q.y);
         if (g - this.pos.y > 0.4) return false;
+        // Keep a body's width away from walls, whichever way we slide along them.
+        const l = Math.hypot(dx, dz) || 1;
+        for (const [ox, oz] of [[dx / l, dz / l], [0, -1]] as const) {
+          const w = groundAt(q.x + ox * 0.42, q.y + oz * 0.42) - this.pos.y;
+          if (w > 0.62 && w > groundAt(this.pos.x + ox * 0.42, this.pos.z + oz * 0.42) - this.pos.y - 0.01) return false;
+        }
         if (!this.air && this.pos.y - g > 0.55) {
           this.lean += dt / steps;
           blocked = true;

@@ -53,7 +53,7 @@ export function fresh(): GameState {
     plots[p.id] = { crop: empty ? null : crop, growth: empty ? 0 : n > 0.62 ? 0.35 + n * 0.4 : 1 };
   });
   return {
-    v: 2, day: 1, hour: 6.7, phase: 'day', plots, basket: {}, larder: { amarilla: 3, huayro: 2, muna: 2, huacatay: 1 }, found: ['muna', 'huacatay'], dishes: [], met: {}, blessingsSeen: [], active: [], pending: [], rich: 0,
+    v: 2, day: 1, hour: 7.6, phase: 'day', plots, basket: {}, larder: { amarilla: 3, huayro: 2, muna: 2, huacatay: 1 }, found: ['muna', 'huacatay'], dishes: [], met: {}, blessingsSeen: [], active: [], pending: [], rich: 0,
     servedTonight: [], carrying: null, hints: [], pos: [1.6, 24.6],
   };
 }
