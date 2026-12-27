@@ -112,10 +112,18 @@ export class Rig {
     cam.updateMatrixWorld();
   }
 
-  /** True when the roof would hide the player. */
-  get underRoof(): boolean {
-    const p = this.camera.position;
-    const inside = Math.abs(this.lookNow.x - KITCHEN.x) < KITCHEN.w / 2 + 0.4 && Math.abs(this.lookNow.z - KITCHEN.z) < KITCHEN.d / 2 + 0.6 && this.lookNow.y < KITCHEN.y + 2.4;
-    return inside && p.y > KITCHEN.y + 1.9 && !(this.shot && p.y < KITCHEN.y + 2.3);
+  /** True only while following the cook on the kitchen floor with roof, rafters or sign in the way. */
+  roofBlocks(player: THREE.Vector3): boolean {
+    if (this.shot || !onDeck(player.x, player.z)) return false;
+    const c = this.camera.position;
+    const run = KITCHEN.d / 2 + 0.95;
+    for (let i = 0; i < 12; i++) {
+      const k = i / 12;
+      const x = c.x + (player.x - c.x) * k - KITCHEN.x;
+      const y = c.y + (player.y + 1.2 - c.y) * k - KITCHEN.y;
+      const z = Math.abs(c.z + (player.z - c.z) * k - KITCHEN.z);
+      if (Math.abs(x) < KITCHEN.w / 2 + 0.6 && z < run && y > Math.min(1.75, 3.7 - (z / run) * 1.66)) return true;
+    }
+    return false;
   }
 }

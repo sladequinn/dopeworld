@@ -116,6 +116,45 @@ export function tuberGeo(t: Tuber, u0 = 0, u1 = 1, detail = 1, seedOffset = 0): 
   return g;
 }
 
+/** A cut round lying flat, with a soft edge and a rim of skin. Uses the cut-face texture throughout. */
+export function roundGeo(t: Tuber, u: number, thick: number, half = false): THREE.BufferGeometry {
+  const seed = seedOf(t);
+  const nv = 40;
+  const prof: [number, number][] = [[0.001, 0.5], [0.4, 0.5], [0.76, 0.48], [0.9, 0.42], [0.97, 0.28], [1, 0], [0.97, -0.28], [0.9, -0.42], [0.76, -0.48], [0.001, -0.5]];
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const widest = Math.max(t.shape.w, t.shape.h) * 0.5;
+  for (const [k, y] of prof) for (let j = 0; j <= nv; j++) {
+    const a = (j / nv) * TAU;
+    const p = radius(t, u, j === nv ? 0 : a, seed);
+    const flat = half && p.y < 0 ? 0.1 : 1;
+    const warp = (noise2(p.z * k * 40 + seed, p.y * k * 40 + 9, 6) - 0.5) * 0.35 + (k * k * Math.sin(a * 2 + seed)) * 0.12;
+    pos.push(p.z * k, (y + warp) * thick, p.y * k * flat);
+    uv.push(0.5 + Math.cos(a) * 0.5 * k, 0.5 + Math.sin(a) * 0.5 * k * flat);
+  }
+  for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < nv; j++) {
+    const a = i * (nv + 1) + j;
+    const c = a + nv + 1;
+    idx.push(a, a + 1, c, a + 1, c + 1, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const n = g.attributes.normal!;
+  for (let i = 0; i < prof.length; i++) {
+    const a = i * (nv + 1);
+    const v = new THREE.Vector3(n.getX(a) + n.getX(a + nv), n.getY(a) + n.getY(a + nv), n.getZ(a) + n.getZ(a + nv)).normalize();
+    n.setXYZ(a, v.x, v.y, v.z);
+    n.setXYZ(a + nv, v.x, v.y, v.z);
+    if (i === 0 || i === prof.length - 1) for (let j = 0; j <= nv; j++) n.setXYZ(a + j, 0, i ? -1 : 1, 0);
+  }
+  if (half) g.translate(0, 0, -widest * 0.4);
+  return g;
+}
+
 const faceCache = new Map<string, THREE.MeshStandardMaterial>();
 export function drawFace(t: Tuber, size = 256): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -223,6 +262,18 @@ export function faceMat(t: Tuber): THREE.MeshStandardMaterial {
     tex.anisotropy = 4;
     m = new THREE.MeshStandardMaterial({ map: tex, color: 0xb4b0aa, roughness: 0.5 });
     faceCache.set(t.id, m);
+  }
+  return m;
+}
+const cookedCache = new Map<string, THREE.MeshStandardMaterial>();
+/** The same cut face once it has been in a pot: warmer and wet. */
+export function cookedMat(t: Tuber): THREE.MeshStandardMaterial {
+  let m = cookedCache.get(t.id);
+  if (!m) {
+    m = faceMat(t).clone();
+    m.color.set(0xd8cbb2);
+    m.roughness = 0.3;
+    cookedCache.set(t.id, m);
   }
   return m;
 }

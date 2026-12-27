@@ -191,39 +191,43 @@ function peaks(): THREE.Mesh {
 const CLOUD_VS = /* glsl */ `
 uniform sampler2D uNoise; uniform float uTime, uRise;
 varying vec3 vW; varying float vH;
+// A rounded fold: the crease at the crest is what makes cloud look like rock.
+float billow(float v) { float x = v * 2.0 - 1.0; return 1.12 - sqrt(x * x + 0.055) * 1.12; }
 float cl(vec2 p) {
   float a = texture2D(uNoise, p * 0.0042 + vec2(uTime * 0.0006, uTime * 0.00025)).r;
   float b = texture2D(uNoise, p * 0.013 - vec2(uTime * 0.0009, 0.0)).r;
   float c = texture2D(uNoise, p * 0.034 + vec2(0.0, uTime * 0.0016)).r;
-  a = 1.0 - abs(a * 2.0 - 1.0); 
-  return a * 0.55 + (1.0 - abs(b * 2.0 - 1.0)) * 0.33 + (1.0 - abs(c * 2.0 - 1.0)) * 0.15;
+  a = billow(a); 
+  return a * 0.55 + (billow(b)) * 0.33 + (billow(c)) * 0.10;
 }
 void main() {
   vec3 p = position;
   float d = length(p.xz);
   vH = cl(p.xz);
-  float amp = mix(3.2, 13.0, smoothstep(24.0, 120.0, d));
+  float amp = mix(2.6, 10.0, smoothstep(24.0, 120.0, d));
   p.y += (vH - 0.62) * amp + uRise;
   vW = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const CLOUD_FS = /* glsl */ `
-uniform sampler2D uNoise; uniform float uTime; uniform vec3 uLit, uShade, uSunCol, uLightDir; uniform float uSilver;
+uniform sampler2D uNoise; uniform float uTime; uniform vec3 uLit, uShade, uSunCol, uLightDir; uniform float uSilver, uSoft;
 varying vec3 vW; varying float vH;
 ${ATMO_PARS}
+// A rounded fold: the crease at the crest is what makes cloud look like rock.
+float billow(float v) { float x = v * 2.0 - 1.0; return 1.12 - sqrt(x * x + 0.055) * 1.12; }
 float cl(vec2 p) {
   float a = texture2D(uNoise, p * 0.0042 + vec2(uTime * 0.0006, uTime * 0.00025)).r;
   float b = texture2D(uNoise, p * 0.013 - vec2(uTime * 0.0009, 0.0)).r;
   float c = texture2D(uNoise, p * 0.034 + vec2(0.0, uTime * 0.0016)).r;
   float e = texture2D(uNoise, p * 0.085 + vec2(uTime * 0.002, 0.0)).r;
-  a = 1.0 - abs(a * 2.0 - 1.0);
-  return a * 0.55 + (1.0 - abs(b * 2.0 - 1.0)) * 0.33 + (1.0 - abs(c * 2.0 - 1.0)) * 0.15 + (e - 0.5) * 0.10;
+  a = billow(a);
+  return a * 0.55 + (billow(b)) * 0.33 + (billow(c)) * 0.10 + (e - 0.5) * 0.05;
 }
 void main() {
   float d = length(vW - cameraPosition);
-  float e = 1.2 + d * 0.012;
+  float e = 2.6 + d * 0.02;
   float h = cl(vW.xz), hx = cl(vW.xz + vec2(e, 0.0)), hz = cl(vW.xz + vec2(0.0, e));
-  float amp = 13.0;
+  float amp = 13.0 * (1.0 - uSoft * 0.45);
   vec3 n = normalize(vec3((h - hx) * amp, e, (h - hz) * amp));
   float l = dot(n, uLightDir) * 0.5 + 0.5;
   float occl = smoothstep(0.35, 0.95, h);
@@ -316,7 +320,7 @@ export class Sky {
     this.cloud = new THREE.ShaderMaterial({
       uniforms: {
         uNoise: { value: noiseTex }, uTime: { value: 0 }, uRise: { value: 0 }, uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() },
-        uLightDir: { value: new THREE.Vector3(0, 1, 0) }, uSilver: { value: 0.5 }, uAtmo: { value: ATMO },
+        uLightDir: { value: new THREE.Vector3(0, 1, 0) }, uSilver: { value: 0.5 }, uSoft: { value: 0 }, uAtmo: { value: ATMO },
       },
       vertexShader: CLOUD_VS,
       fragmentShader: CLOUD_FS,
@@ -374,6 +378,7 @@ export class Sky {
     const c = this.cloud.uniforms;
     c.uTime!.value = time * 2.2;
     c.uRise!.value = light.night * 2.6;
+    c.uSoft!.value = light.night;
     c.uLit!.value.copy(light.cloudLit);
     c.uShade!.value.copy(light.cloudShade);
     c.uSunCol!.value.copy(light.sun.color);

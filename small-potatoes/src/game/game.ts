@@ -815,7 +815,7 @@ export class Game implements Env {
     this.sky.update(t, L);
     this.lanterns.update(dt, t, hour, L.night);
     if (s.phase !== 'day' && playing) this.kitchen.heat = damp(this.kitchen.heat, 1, 0.5, dt);
-    this.kitchen.update(dt, t, L.night, this.rig.underRoof, this.player.pos);
+    this.kitchen.update(dt, t, L.night, this.rig.roofBlocks(this.player.pos), this.player.pos);
     this.lanterns.setKitchenGlow(L.night, this.kitchen.heat * (0.25 + L.night * 0.75));
     const warm = playing ? this.gift('warm-spring') : 0;
     this.spring.update(dt, warm, L.hor);

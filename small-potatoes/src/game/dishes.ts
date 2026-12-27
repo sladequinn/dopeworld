@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { DISHES, dish, herb, isTuber, nameOf, tuber, type Dish, type StepKind, type Tuber } from '../content';
 import { clamp, easeOutBack, noise2, rng, TAU } from '../core/math';
 import { at, beam, blob, lathe, merge, paint } from '../world/geo';
-import { surf } from '../world/materials';
-import { leaf } from '../world/plants';
-import { faceMat, skinMat, tuberGeo } from '../world/tubers';
+import { brothMat, surf } from '../world/materials';
+import { cookedMat, faceMat, roundGeo, skinMat, tuberGeo } from '../world/tubers';
 
 export interface Recipe {
   dish: Dish | null;
@@ -50,16 +49,29 @@ export function slice(t: Tuber, u0: number, u1: number, detail = 0.6): THREE.Mes
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-function chip(t: Tuber, seed: number): THREE.Mesh {
-  const u = 0.32 + (seed % 4) * 0.1;
-  const m = slice(t, u, u + 0.055 / t.shape.len * 0.5, 0.55);
-  const w = Math.max(t.shape.w, 0.09);
-  m.scale.setScalar(Math.min(1, 0.105 / w));
-  m.geometry.center();
-  m.rotation.set(0, seed * 1.9, Math.PI / 2 - 0.25 + (seed % 3) * 0.1);
+/** A cooked round, about 10 cm across at most, lying nearly flat. */
+export function chip(t: Tuber, seed: number): THREE.Mesh {
+  const k = Math.min(1, 0.105 / Math.max(t.shape.w, 0.09));
+  const m = new THREE.Mesh(roundGeo(t, 0.32 + (seed % 4) * 0.1, 0.017 / k, seed % 3 === 1), cookedMat(t));
+  m.castShadow = m.receiveShadow = true;
+  m.scale.setScalar(k);
+  m.rotation.set(0.05 - (seed % 2) * 0.12, seed * 1.9, 0.16 - (seed % 3) * 0.1);
   return m;
 }
-const mound = (r: number, h: number, c: THREE.ColorRepresentation, wob = 0.12, seed = 1) => new THREE.Mesh(at(lathe([[0.001, h], [r * 0.5, h * 0.92], [r * 0.85, h * 0.55], [r, 0.004], [r * 0.9, 0]], 30, wob, seed), 0, 0, 0), glossy(c));
+/** A soft rounded herb leaf, cupped along its rib. */
+function leaf(len: number, w: number, curl = 0.35): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 1, 6, 8);
+  const p = g.attributes.position!;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i) + 0.5;
+    const s = p.getX(i) * 2;
+    const hw = Math.sin(Math.PI * clamp(t * 0.96 + 0.02) ** 0.8) ** 0.75 * w * 0.62;
+    p.setXYZ(i, s * hw, Math.sin(t * 2.6) * curl * len * 0.3 + s * s * hw * 0.35 + Math.sin(t * 19) * Math.abs(s) * len * 0.018, t * len);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const mound = (r: number, h: number, c: THREE.ColorRepresentation, wob = 0.12, seed = 1) => new THREE.Mesh(at(lathe([[0.001, h], [r * 0.5, h * 0.92], [r * 0.85, h * 0.55], [r, 0.004], [r * 0.9, 0]], 30, wob, seed), 0, 0, 0), brothMat(c, r, 'sauce'));
 
 export interface Plated {
   root: THREE.Group;
@@ -86,7 +98,7 @@ export function dishModel(r: Recipe): Plated {
     const cup = new THREE.Mesh(merge([paint(lathe([[0.02, 0], [0.055, 0], [0.06, 0.012], [0.045, 0.02], [0.085, 0.07], [0.088, 0.115], [0.08, 0.118], [0.077, 0.07], [0.02, 0.03]], 30, 0.02), 0x35706c, 0.2), paint(lathe([[0.02, -0.012], [0.11, -0.01], [0.13, 0.006], [0.125, 0.01], [0.05, 0.002]], 30), 0xe8d8b4), paint(at(new THREE.TorusGeometry(0.034, 0.009, 8, 16), 0.098, 0.062, 0), 0x35706c)]), clayMat);
     cup.castShadow = cup.receiveShadow = true;
     root.add(cup);
-    const liquid = new THREE.Mesh(new THREE.CircleGeometry(0.075, 26).rotateX(-Math.PI / 2), glossy(r.look.sauce, 0.12));
+    const liquid = new THREE.Mesh(new THREE.CircleGeometry(0.075, 40).rotateX(-Math.PI / 2), brothMat(r.look.sauce, 0.075, 'clear'));
     liquid.position.y = 0.03;
     root.add(liquid);
     const g = new THREE.Group();
@@ -131,12 +143,19 @@ export function dishModel(r: Recipe): Plated {
     egg.rotation.x = Math.PI * 0.62;
     group(...bits, put(egg, 0.115, 0.055, 0.045), put(yolk, 0.115, 0.063, 0.054), put(sprig(9, 0, 0.035, '#5d8f3a'), -0.11, 0.045, 0.06));
   } else if (st === 'stew') {
-    const soup = new THREE.Mesh(new THREE.CircleGeometry(0.148, 34).rotateX(-Math.PI / 2), glossy(r.look.sauce, 0.2));
+    const soup = new THREE.Mesh(new THREE.CircleGeometry(0.152, 56).rotateX(-Math.PI / 2), brothMat(r.look.sauce, 0.152));
+    soup.receiveShadow = true;
     group(put(soup, 0, 0.075, 0));
-    group(...roots.flatMap((t, k) => [0, 1, 2, 3].map((i) => put(chip(t, i + k), Math.cos(i * 1.6 + k * 0.8) * (0.05 + k * 0.035), 0.078, Math.sin(i * 1.6 + k * 0.8) * (0.05 + k * 0.035)))));
+    group(...roots.flatMap((t, k) => [0, 1, 2, 3].map((i) => {
+      const c = chip(t, i + k);
+      c.scale.multiplyScalar(0.74);
+      const a = i * 1.6 + k * 0.8;
+      const q = 0.048 + k * 0.05;
+      return put(c, Math.cos(a) * q, 0.077 + ((i + k) % 3) * 0.004, Math.sin(a) * q);
+    })));
     const crumbs: THREE.Object3D[] = [];
-    for (let i = 0; i < 10; i++) crumbs.push(put(new THREE.Mesh(blob(0.009 + rr() * 0.006, 1, 0.3, 2, i), glossy(i % 3 ? r.look.garnish : 0x7bab3f, 0.6)), Math.cos(i * 2.4) * 0.09 * Math.sqrt(i / 10), 0.083, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i / 10)));
-    group(...crumbs, put(sprig(7, 0, 0.03), 0.02, 0.088, 0));
+    for (let i = 0; i < 10; i++) crumbs.push(put(new THREE.Mesh(blob(0.009 + rr() * 0.006, 3, 0.26, 2.2, i), glossy(i % 3 ? r.look.garnish : 0x7bab3f, 0.55)), Math.cos(i * 2.4) * 0.09 * Math.sqrt(i / 10), 0.083, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i / 10)));
+    group(...crumbs, put(sprig(7, 0, 0.03, '#5d8f3a'), 0.02, 0.092, 0));
   } else if (st === 'layers') {
     const disc = (y: number, c: THREE.ColorRepresentation, h: number, seed: number) => put(new THREE.Mesh(lathe([[0.001, h], [0.082, h * 0.98], [0.09, h * 0.7], [0.09, h * 0.2], [0.084, 0], [0.001, 0]], 34, 0.03, seed), glossy(c, 0.55)), 0, y, 0);
     const second = roots[1] ? (roots[1].id === 'puma-maki' ? '#8a62b0' : roots[1].flesh) : '#e8c860';
@@ -177,7 +196,7 @@ export function dishModel(r: Recipe): Plated {
     group(put(ring(3), 0.0, 0.078, 0.01));
     const syrup: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 5; i++) syrup.push(at(new THREE.TorusGeometry(0.03 + i * 0.016, 0.005, 6, 30, 4.6), Math.sin(i) * 0.012, 0.1 - i * 0.009, Math.cos(i) * 0.012, 0, Math.PI / 2, i));
-    group(new THREE.Mesh(merge([...syrup, at(new THREE.CircleGeometry(0.13, 26), 0, 0.03, 0, 0, -Math.PI / 2)]), glossy(r.look.sauce, 0.12)));
+    group(new THREE.Mesh(merge([...syrup, at(new THREE.CircleGeometry(0.13, 26), 0, 0.03, 0, 0, -Math.PI / 2)]), brothMat(r.look.sauce, 0.13, 'clear')));
   } else {
     const all = roots.length ? roots : [tuber('amarilla')!];
     const heap: THREE.Object3D[] = [];

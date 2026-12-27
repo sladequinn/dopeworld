@@ -76,14 +76,14 @@ const KIND: Record<SurfKind, string> = {
   wood: `
     float g = texture2D(uNoise, vec2(vSurfUv.x * 0.10, vSurfUv.y * 0.9) + vSurfSeed).r;
     float g2 = texture2D(uNoise, vec2(vSurfUv.x * 0.22, vSurfUv.y * 3.1) + vSurfSeed * 1.7).b;
-    float ring = abs(fract(g * 5.0 + vSurfUv.y * 0.6) - 0.5) * 2.0;
-    h = ring * 0.5 + g2 * 0.6;
-    diffuseColor.rgb *= 0.62 + ring * 0.3 + g2 * 0.34;
+    float ring = 0.5 - 0.5 * cos(6.2832 * (g * 4.0 + vSurfUv.y * 0.6));
+    h = ring * 0.2 + g2 * 0.3;
+    diffuseColor.rgb *= 0.80 + ring * 0.12 + g2 * 0.18;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.15, 0.92, 0.72), g);`,
   clay: `
     h = n.b * 0.5 + n.r * 0.5;
-    diffuseColor.rgb *= 0.78 + n.r * 0.34 + (n.b - 0.5) * 0.22;
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.48, 0.46), smoothstep(0.6, 0.85, n2.r) * 0.6);`,
+    diffuseColor.rgb *= 0.86 + n.r * 0.22 + (n.b - 0.5) * 0.12;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.64, 0.6), smoothstep(0.5, 0.95, n2.r) * 0.5);`,
   soil: `
     h = n.b * 1.0 + n.r * 0.7 - n.g * 0.2;
     diffuseColor.rgb *= 0.58 + n.b * 0.55 + n.r * 0.25;`,
@@ -137,9 +137,12 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
             : ''
         }
         vec3 surfW = (surfM * vec4(transformed, 1.0)).xyz;
-        vWorldNy = normalize(mat3(surfM) * objectNormal).y;
+        // Undo stretch before rotating, or a long stone picks the wrong projection and smears.
+        mat3 surfR = mat3(surfM);
+        vec3 surfN = normalize(surfR * (objectNormal / max(vec3(dot(surfR[0], surfR[0]), dot(surfR[1], surfR[1]), dot(surfR[2], surfR[2])), vec3(1e-8))));
+        vWorldNy = surfN.y;
         vSurfSeed = fract(surfM[3].x * 0.37 + surfM[3].z * 0.71);
-        ${space === 'world' ? 'vSurfPos = surfW; vSurfN = normalize(mat3(surfM) * objectNormal);' : 'vSurfPos = position; vSurfN = normal;'}
+        ${space === 'world' ? 'vSurfPos = surfW; vSurfN = surfN;' : 'vSurfPos = position; vSurfN = normal;'}
         ${useUv ? 'vSurfUv = uv;' : 'vSurfUv = vec2(0.0);'}`,
       );
     s.fragmentShader = s.fragmentShader
@@ -162,12 +165,14 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
           surfMoss = 0.0;
           ${
             moss > 0
-              ? `float mk = vWorldNy * 0.55 + (n2.r - 0.5) * 1.5 + (n.r - 0.5) * 0.7 + ${(moss - 0.72).toFixed(3)};
+              ? `vec4 n3 = tri(vSurfPos * ${(scale * 3.4).toFixed(3)}, b);
+            float cushion = smoothstep(-0.25, 0.8, n3.g) * 0.4 + n3.r * 0.6;
+            float mk = vWorldNy * 0.55 + (n2.r - 0.5) * 1.5 + (n.r - 0.5) * 0.7 + (n3.r - 0.5) * 0.5 + ${(moss - 0.72).toFixed(3)};
             surfMoss = smoothstep(0.0, 0.22, mk);
-            vec3 mc = mix(vec3(0.055, 0.13, 0.03), vec3(0.17, 0.30, 0.06), n.b * 0.7 + n.r * 0.5);
+            vec3 mc = mix(vec3(0.055, 0.13, 0.03), vec3(0.17, 0.30, 0.06), n.b * 0.45 + n.r * 0.3 + cushion * 0.4) * (0.74 + cushion * 0.4);
             mc = mix(mc, vec3(0.30, 0.33, 0.08), smoothstep(0.62, 0.8, n2.b) * 0.6);
             diffuseColor.rgb = mix(diffuseColor.rgb, mc, surfMoss * 0.94);
-            h += surfMoss * (0.5 + n.b * 0.9);`
+            h += surfMoss * (0.4 + cushion * 0.55 + n.b * 0.3);`
               : ''
           }
           surfH = h;
@@ -191,8 +196,9 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
             ? `{
           vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);
           float px = length(sx) + length(sy);
-          float amt = ${(bump * 0.03).toFixed(4)} * (1.0 - smoothstep(0.02, 0.09, px));
-          vec2 dh = clamp(vec2(dFdx(surfH), dFdy(surfH)), -0.5, 0.5) * amt;
+          float amt = ${(bump * 0.03).toFixed(4)} * (1.0 - smoothstep(0.012, 0.06, px));
+          // Limit the slope, not the height: steep pixels are what turn into speckle.
+          vec2 dh = clamp(vec2(dFdx(surfH), dFdy(surfH)) * amt, -0.3 * px, 0.3 * px);
           vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
           float det = dot(sx, r1) * faceDirection;
           vec3 g = sign(det) * (dh.x * r1 + dh.y * r2);
@@ -203,6 +209,88 @@ export function surf(o: SurfOpts): THREE.MeshStandardMaterial {
       );
   };
   m.customProgramCacheKey = () => `surf-${kind}-${moss}-${scale}-${bump}-${wind}-${space}-${thin}`;
+  return m;
+}
+
+export interface Broth extends THREE.MeshStandardMaterial {
+  userData: { spin: { value: number } };
+}
+/**
+ * The top of something in a pot or bowl: slow marbling, beads of oil, flecks of herb and a wet sheen.
+ * Expects a roughly level surface centred on its own origin.
+ */
+export function brothMat(color: THREE.ColorRepresentation, r: number, kind: 'stew' | 'sauce' | 'clear' = 'stew'): Broth {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: kind === 'sauce' ? 0.42 : 0.24 }) as unknown as Broth;
+  const spin = { value: 0 };
+  m.userData = { spin };
+  const beads = kind === 'stew' ? 1 : kind === 'sauce' ? 0.25 : 0;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uNoise = { value: noiseTex };
+    s.uniforms.uSpin = spin;
+    s.uniforms.uWind = windUniform;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vBr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBr = position.xz;');
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec2 vBr; uniform sampler2D uNoise; uniform float uSpin, uWind; vec2 brG; float brBead;
+        vec2 brHash(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+        vec2 brTurn(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+        float brH(vec2 p) { return texture2D(uNoise, p * 1.7 + uWind * 0.004).r * 0.7 + texture2D(uNoise, p * 5.3 - uWind * 0.006).r * 0.3; }
+        // Beads on a jittered grid: x is cover, yz the slope of the dome.
+        vec3 brDots(vec2 p, float n, float keep, float big) {
+          vec2 q = p * n, ip = floor(q); vec3 o = vec3(0.0);
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            vec2 c = ip + vec2(float(i), float(j)); vec2 h = brHash(c);
+            if (h.x > keep) continue;
+            vec2 d = q - c - 0.2 - 0.6 * brHash(c + 7.3); float rad = big * (0.35 + 0.65 * h.y); float l = length(d) / rad;
+            float k = 1.0 - smoothstep(0.86, 1.0, l);
+            if (k > o.x) o = vec3(k, d / rad);
+          }
+          return o;
+        }`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float rr = length(vBr) / ${r.toFixed(4)};
+          vec2 q = brTurn(vBr, -uSpin + rr * 2.2);
+          float e = 0.006;
+          float a = brH(q), ax = brH(q + vec2(e, 0.0)), ay = brH(q + vec2(0.0, e));
+          brG = vec2(ax - a, ay - a) / e * 0.009;
+          diffuseColor.rgb *= mix(vec3(0.66, 0.56, 0.46), vec3(1.10, 1.09, 1.05), smoothstep(0.28, 0.72, a));
+          diffuseColor.rgb *= 1.0 - 0.34 * smoothstep(0.72, 1.0, rr);
+          vec2 fq = brTurn(vBr, -uSpin);
+          float some = smoothstep(0.38, 0.62, texture2D(uNoise, fq * 2.6 + 0.2).r);
+          vec3 oil = brDots(fq, 46.0, 0.42 * some, 0.42);
+          vec3 fine = brDots(fq + 0.31, 110.0, 0.36 * some, 0.36);
+          vec3 herb = brDots(fq + 0.77, 60.0, 0.10, 0.20);
+          float froth = brDots(fq + 0.13, 90.0, 0.75 * smoothstep(0.84, 0.97, rr + (a - 0.5) * 0.12), 0.46).x;
+          brBead = max(oil.x, fine.x) * ${beads.toFixed(2)};
+          float edge = brBead * smoothstep(0.55, 0.95, max(length(oil.yz) * oil.x, length(fine.yz) * fine.x));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 0.92, 0.55) + vec3(0.05, 0.02, 0.0), brBead * 0.6);
+          diffuseColor.rgb *= 1.0 - edge * 0.28;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.19, 0.04), herb.x * ${(kind === 'clear' ? 0 : 0.85).toFixed(2)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb * 1.5 + 0.1, vec3(1.0)), froth * ${(kind === 'stew' ? 0.55 : 0.15).toFixed(2)});
+          brG += (oil.yz * oil.x + fine.yz * fine.x) * 0.22 * ${beads.toFixed(2)};
+        }`,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.12, brBead);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal + mat3(viewMatrix) * vec3(-brG.x, 0.0, -brG.y));')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        {
+          // Stands in for the lamps and sky a real broth would mirror.
+          vec3 V = normalize(vViewPosition); vec3 R = inverseTransformDirection(reflect(-V, normal), viewMatrix);
+          float fres = 0.04 + 0.5 * pow(1.0 - max(dot(V, normal), 0.0), 4.0);
+          float lamp = smoothstep(0.90, 0.985, dot(R, normalize(vec3(0.42, 0.80, 0.42)))) + 0.7 * smoothstep(0.93, 0.99, dot(R, normalize(vec3(-0.5, 0.75, 0.43))));
+          totalEmissiveRadiance += vec3(1.0, 0.86, 0.66) * (lamp * 0.13 + fres * smoothstep(-0.1, 0.9, R.y) * 0.35) * ${kind === 'sauce' ? '0.5' : '1.0'};
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => `broth-${kind}-${r}`;
   return m;
 }
 

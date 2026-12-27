@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { noise2, pick, rng, TAU } from '../core/math';
 import { at, beam, blob, Builder, lathe, merge, paint, plank, softBox, tube } from './geo';
 import { BOXES, K, KITCHEN, OBSTACLES } from './layout';
-import { glowMat, surf, TEXTILE, textileTexture } from './materials';
+import { brothMat, glowMat, surf, TEXTILE, textileTexture } from './materials';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -58,9 +58,10 @@ export function basket(r = 0.26, h = 0.26, seed = 1): THREE.BufferGeometry {
 
 function signTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 160;
+  c.width = 1024;
+  c.height = 320;
   const g = c.getContext('2d')!;
+  g.scale(2, 2);
   g.fillStyle = '#6e4526';
   g.fillRect(0, 0, 512, 160);
   for (let i = 0; i < 260; i++) {
@@ -70,7 +71,7 @@ function signTexture(): THREE.CanvasTexture {
   g.textAlign = 'center';
   g.fillStyle = '#f7e6bf';
   g.font = 'italic 700 62px Georgia, "Palatino Linotype", "DejaVu Serif", serif';
-  g.fillText('Small Potatoes', 256, 80);
+  g.fillText('Small Potatoes', 256, 82, 432);
   g.font = '600 25px Georgia, "DejaVu Serif", serif';
   g.fillStyle = '#f0b545';
   g.fillText('CLOUD  KITCHEN', 256, 122);
@@ -97,6 +98,8 @@ export class Kitchen {
   heat = 0;
   private embers = glowMat(0xff4a10, 0);
   private inner = glowMat(0xff5a18, 0);
+  /** Lit by its own small lamp after dark so the name always reads. */
+  private board = new THREE.MeshStandardMaterial({ roughness: 0.8, emissive: 0xffd9a0, emissiveIntensity: 0 });
   private cut = { value: 0 };
   private cook = { value: V(0, 0, 0) };
   private flames: THREE.Mesh;
@@ -231,11 +234,13 @@ export class Kitchen {
 
     // Brazier and simmering pot on the counter, beside the chopping board.
     b.add(clay, at(lathe([[0.17, 0], [0.24, 0.03], [0.26, 0.12], [0.24, 0.17], [0.2, 0.17], [0.17, 0.08], [0.02, 0.06]], 22, 0.04), K.potX, K.counterY, cz - 0.05), 0x9c5a35);
-    const pot = lathe([[0.02, 0.02], [0.17, 0.0], [0.26, 0.09], [0.27, 0.19], [0.225, 0.27], [0.25, 0.3], [0.235, 0.31], [0.2, 0.26], [0.235, 0.18], [0.15, 0.05], [0.02, 0.05]], 30, 0.02);
-    b.add(clay, at(pot, K.potX, K.counterY + 0.15, cz - 0.05), 0x7a3d24, 0.2);
-    for (const s of [-1, 1]) b.add(clay, at(new THREE.TorusGeometry(0.06, 0.018, 8, 14), K.potX + s * 0.27, K.counterY + 0.37, cz - 0.05, 0, 0, Math.PI / 2), 0x7a3d24);
+    const glazed = surf({ kind: 'clay', color: 0xffffff, vertexColors: true, scale: 3.2, bump: 0.7, roughness: 0.58 });
+    const pot = lathe([[0.02, 0.02], [0.17, 0.0], [0.26, 0.09], [0.27, 0.19], [0.225, 0.27], [0.25, 0.3], [0.235, 0.31], [0.2, 0.26], [0.235, 0.18], [0.15, 0.05], [0.02, 0.05]], 56, 0.02);
+    b.add(glazed, at(pot, K.potX, K.counterY + 0.15, cz - 0.05), 0x7a3d24, 0.2);
+    for (const s of [-1, 1]) b.add(glazed, at(new THREE.TorusGeometry(0.06, 0.018, 8, 14), K.potX + s * 0.305, K.counterY + 0.36, cz - 0.05, 0, 0, Math.PI / 2), 0x7a3d24);
     this.pot.set(KITCHEN.x + K.potX, KITCHEN.y + K.counterY + 0.42, KITCHEN.z + cz - 0.05);
-    this.potLiquid = new THREE.Mesh(new THREE.CircleGeometry(0.215, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc98a2e, roughness: 0.22 }));
+    this.potLiquid = new THREE.Mesh(new THREE.CircleGeometry(0.218, 56).rotateX(-Math.PI / 2), brothMat(0xc98a2e, 0.218));
+    this.potLiquid.receiveShadow = true;
     this.potLiquid.position.set(K.potX, K.counterY + 0.37, cz - 0.05);
     root.add(this.potLiquid);
 
@@ -311,14 +316,14 @@ export class Kitchen {
     BOXES.push({ x: KITCHEN.x + bx, z: KITCHEN.z + bz, hw: 0.6, hd: 1.1 });
 
     // Sign, hanging cloths and roofline.
-    const board = new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.8 });
+    const board = this.board;
+    board.map = board.emissiveMap = signTexture();
     this.cutaway(board);
     const sign = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.62, 0.06), [
       wood, wood, wood, wood,
       board, wood,
     ]);
     paint(sign.geometry, 0x8d6240);
-    paint(sign.geometry, 0xffffff);
     sign.position.set(0, 2.86, hd + 0.66);
     sign.rotation.x = 0.06;
     sign.castShadow = true;
@@ -487,10 +492,11 @@ export class Kitchen {
     return m;
   }
 
-  update(dt: number, time: number, night: number, camInside: boolean, cook: THREE.Vector3) {
+  update(dt: number, time: number, night: number, blocked: boolean, cook: THREE.Vector3) {
     const f = this.cut;
-    f.value += ((camInside ? 1 : 0) - f.value) * (1 - Math.exp(-dt * 5));
-    if (f.value < 0.004) f.value = 0;
+    f.value += ((blocked ? 1 : 0) - f.value) * (1 - Math.exp(-dt * 8));
+    if (!blocked && f.value < 0.03) f.value = 0;
+    this.board.emissiveIntensity = night * 0.55;
     this.cook.value.set(cook.x, cook.y + 1.2, cook.z);
     const flick = 0.9 + 0.1 * Math.sin(time * 9.1) * Math.sin(time * 5.3) + 0.05 * Math.sin(time * 17);
     this.house.intensity = (4.4 - night * 1.4) * (0.97 + flick * 0.03);

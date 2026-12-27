@@ -60,7 +60,7 @@ function groundMaterial(): THREE.MeshStandardMaterial {
         `{
         vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition);
         float px = length(sx) + length(sy);
-        vec2 dh = clamp(vec2(dFdx(gH), dFdy(gH)), -0.5, 0.5) * 0.045 * (1.0 - smoothstep(0.02, 0.10, px));
+        vec2 dh = clamp(vec2(dFdx(gH), dFdy(gH)) * 0.045, -0.3 * px, 0.3 * px) * (1.0 - smoothstep(0.014, 0.07, px));
         vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
         float det = dot(sx, r1) * faceDirection;
         normal = normalize(abs(det) * normal + sign(det) * (dh.x * r1 + dh.y * r2));

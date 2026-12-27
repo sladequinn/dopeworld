@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { tuber, type StepKind, type Tuber } from '../content';
 import { angleDelta, clamp, damp, easeInOut, rng, TAU } from '../core/math';
 import { K, KITCHEN } from '../world/layout';
-import { noiseTex } from '../world/materials';
+import { noiseTex, type Broth } from '../world/materials';
 import { tuberGeo } from '../world/tubers';
-import { dishModel, knifeModel, showStages, slice, spoonModel, type Plated, type Recipe } from './dishes';
+import { chip, dishModel, knifeModel, showStages, slice, spoonModel, type Plated, type Recipe } from './dishes';
 import type { Activity, Env } from './env';
 
 const P = (x: number, y: number, z: number) => new THREE.Vector3(KITCHEN.x + x, KITCHEN.y + y, KITCHEN.z + z);
@@ -40,6 +40,8 @@ export class Cooking implements Activity {
   private potColor = new THREE.Color(0xc98a2e);
   private potMix = 0;
   private plated: Plated;
+  /** Vapour catches the lamps over the counter, so it stays warm and visible after dark. */
+  private steam = new THREE.Color();
 
   constructor(private env: Env, private recipe: Recipe, private done: () => void) {
     env.scene.add(this.root);
@@ -360,11 +362,10 @@ export class Cooking implements Activity {
     const r = rng(7);
     for (let i = 0; i < 15; i++) {
       const t = this.roots[i % this.roots.length]!;
-      const u = 0.3 + r() * 0.35;
-      const m = slice(t, u, u + 0.05, 0.45);
-      m.geometry.center();
-      m.scale.setScalar(Math.min(0.62, 0.062 / t.shape.w));
-      m.userData = { a: r() * TAU, q: 0.05 + r() * 0.12, d: -r() * 0.5, sp: 0.7 + r() * 0.6, r: r() * 6 };
+      const m = chip(t, i);
+      m.scale.multiplyScalar(0.62);
+      const q = 0.03 + 0.135 * Math.sqrt((i + 0.5) / 15);
+      m.userData = { a: i * 2.4 + r() * 0.3, q, d: -r() * 0.5, sp: 1.25 - q * 3 + r() * 0.12, r: r() * 6 };
       this.root.add(m);
       this.potBits.push(m);
     }
@@ -409,7 +410,7 @@ export class Cooking implements Activity {
         const q = 0.115;
         spoon.position.set(POT.x + Math.cos(ang) * q, POT.y - 0.03, POT.z + Math.sin(ang) * q);
         spoon.rotation.set(Math.sin(ang) * 0.24 - 0.1, -ang, -Math.cos(ang) * 0.24);
-        if (Math.random() < dt * (3 + k * 9)) env.par.emit({ pos: POT.clone(), spread: 0.12, size: 0.13, grow: 0.22, life: 1.9, alpha: 0.16 + k * 0.1, vel: new THREE.Vector3(0, 0.34, 0.03) });
+        if (Math.random() < dt * (3 + k * 9)) env.par.emit({ pos: POT.clone(), spread: 0.13, size: 0.12, grow: 0.2, life: 2.2, alpha: 0.3 + k * 0.14, color: this.steam, vel: new THREE.Vector3(0, 0.34, 0.03) });
         if (k >= 1 && !end) {
           end = 0.001;
           env.play('pluck');
@@ -484,7 +485,7 @@ export class Cooking implements Activity {
           to = 1;
           const ready = bake > 3.6;
           this.say('oven', clamp(bake / 3.6), ready ? 'Click, or tap E. It will not burn; nothing here does' : 'Listen to it crackle', ready ? 'Take it out when you like' : 'Baking');
-          if (Math.random() < dt * 7) env.par.emit({ pos: inn.clone().add(new THREE.Vector3(0, 0.28, 0.4)), spread: 0.12, size: 0.12, grow: 0.25, life: 1.7, alpha: 0.15, vel: new THREE.Vector3(0, 0.36, 0.18) });
+          if (Math.random() < dt * 7) env.par.emit({ pos: inn.clone().add(new THREE.Vector3(0, 0.28, 0.4)), spread: 0.12, size: 0.12, grow: 0.25, life: 1.7, alpha: 0.15, color: this.steam, vel: new THREE.Vector3(0, 0.36, 0.18) });
           if (Math.random() < dt * 5) env.par.emit({ pos: inn.clone().add(new THREE.Vector3(0, 0.1, 0.3)), spread: 0.15, size: 0.012, kind: 2, life: 1.1, alpha: 1, color: 0xffa040, vel: new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.5, 0.25) });
           if (ready && (this.tap || inp.pointer.pressed)) {
             state = 'out';
@@ -493,7 +494,7 @@ export class Cooking implements Activity {
           }
         } else {
           to = 0;
-          if (Math.random() < dt * 14) env.par.emit({ pos: tray.position.clone(), spread: 0.12, size: 0.13, grow: 0.24, life: 1.6, alpha: 0.2, vel: new THREE.Vector3(0, 0.4, 0) });
+          if (Math.random() < dt * 14) env.par.emit({ pos: tray.position.clone(), spread: 0.12, size: 0.13, grow: 0.24, life: 1.6, alpha: 0.2, color: this.steam, vel: new THREE.Vector3(0, 0.4, 0) });
           if (k < 0.04) return true;
           this.say('oven', undefined, 'Careful, it’s hot. Not really; you have good hands', 'There');
         }
@@ -536,7 +537,7 @@ export class Cooking implements Activity {
           if (n === max) end = 0.001;
         }
         showStages(p, n, t);
-        if (n && Math.random() < dt * 7) env.par.emit({ pos: PLATE.clone().add(new THREE.Vector3(0, 0.1, 0)), spread: 0.08, size: 0.09, grow: 0.16, life: 1.7, alpha: 0.17, vel: new THREE.Vector3(0, 0.24, 0) });
+        if (n && Math.random() < dt * 9) env.par.emit({ pos: PLATE.clone().add(new THREE.Vector3(0, 0.12, 0.02)), spread: 0.08, size: 0.08, grow: 0.15, life: 2.0, alpha: 0.34, color: this.steam, vel: new THREE.Vector3(0, 0.24, 0) });
         if (end) {
           end += dt;
           p.root.rotation.y = damp(p.root.rotation.y, 0.5, 2, dt);
@@ -600,7 +601,7 @@ export class Cooking implements Activity {
           snd = 0.55;
           env.play('pour');
         }
-        if (Math.random() < dt * (2 + level * 9)) env.par.emit({ pos: CUP.clone().setY(bottom + 0.03), spread: 0.035, size: 0.07, grow: 0.15, life: 2, alpha: 0.2, vel: new THREE.Vector3(0, 0.21, 0) });
+        if (Math.random() < dt * (2 + level * 9)) env.par.emit({ pos: CUP.clone().setY(bottom + 0.03), spread: 0.035, size: 0.07, grow: 0.15, life: 2, alpha: 0.2, color: this.steam, vel: new THREE.Vector3(0, 0.21, 0) });
         if (!end && (level >= 1 || (level > 0.62 && !holding && tilt < 0.1))) end = 0.001;
         if (end) {
           end += dt;
@@ -620,6 +621,7 @@ export class Cooking implements Activity {
   update(dt: number): boolean {
     const env = this.env;
     const cam = env.rig.camera.position;
+    this.steam.setRGB(1 + env.night * 5.5, 1 + env.night * 3.2, 1 + env.night * 0.5);
     env.accent.position.set(cam.x - 0.25, cam.y + 0.35, cam.z + 0.3);
     env.accent.intensity = damp(env.accent.intensity, 0.35 + env.night * 0.3, 4, dt);
     this.potSpin = damp(this.potSpin, 0, 0.8, dt);
@@ -627,10 +629,12 @@ export class Cooking implements Activity {
       const u = b.userData as { a: number; q: number; d: number; sp: number; r: number };
       u.d = Math.min(0, u.d + dt * 0.8);
       u.a += this.potSpin * u.sp * dt;
-      b.position.set(POT.x + Math.cos(u.a) * u.q, POT.y + (u.d < 0 ? -u.d * 0.9 : Math.sin(env.time * 3 + i) * 0.004 - this.potMix * 0.006), POT.z + Math.sin(u.a) * u.q);
-      b.rotation.set(u.r + Math.sin(env.time * 1.4 + i) * 0.15, u.a, 1.2 + (u.d < 0 ? u.d * 6 : 0));
+      b.position.set(POT.x + Math.cos(u.a) * u.q, POT.y + (u.d < 0 ? -u.d * 0.9 : 0.003 + (i % 3) * 0.0025 + Math.sin(env.time * 2.2 + i * 1.7) * 0.002 - this.potMix * 0.003), POT.z + Math.sin(u.a) * u.q);
+      b.rotation.set(Math.sin(env.time * 1.4 + i) * 0.07 + (i % 3 - 1) * 0.1, u.r - u.a, 0.08 + (u.d < 0 ? u.d * 6 : 0));
     });
-    (env.kitchen.potLiquid.material as THREE.MeshStandardMaterial).color.copy(this.potColor);
+    const broth = env.kitchen.potLiquid.material as Broth;
+    broth.color.copy(this.potColor);
+    broth.userData.spin.value -= this.potSpin * 0.9 * dt;
     if (this.hold > 0) this.hold -= dt;
     if (!this.step) {
       this.done();
