@@ -107,6 +107,8 @@ export class Lanterns {
   onLight?: (p: THREE.Vector3) => void;
   /** Blessing strength: lanterns burn richer. */
   rich = 0;
+  /** The hanging gourds, so the kitchen can clear them out of the camera's way. */
+  gourdMat!: THREE.MeshStandardMaterial;
   private litAttr: THREE.InstancedBufferAttribute;
   private bodies: { mesh: THREE.InstancedMesh; attr: THREE.InstancedBufferAttribute; idx: number[] }[] = [];
   private flame: THREE.ShaderMaterial;
@@ -187,7 +189,7 @@ export class Lanterns {
       return m;
     };
     const gourd = lathe([[0.02, -0.2], [0.13, -0.17], [0.2, -0.06], [0.17, 0.06], [0.09, 0.13], [0.075, 0.2], [0.05, 0.25], [0.02, 0.27]], 20, 0.06, 2);
-    const gourdMat = lit(new THREE.MeshStandardMaterial({ map, emissiveMap: emap, emissive: 0xffffff, emissiveIntensity: 3.4, roughness: 0.55 }), 'gourd');
+    const gourdMat = (this.gourdMat = lit(new THREE.MeshStandardMaterial({ map, emissiveMap: emap, emissive: 0xffffff, emissiveIntensity: 3.4, roughness: 0.55 }), 'gourd'));
     const bowl = merge([
       paint(lathe([[0.07, 0], [0.13, 0.015], [0.09, 0.05], [0.2, 0.13], [0.27, 0.23], [0.25, 0.25], [0.2, 0.17], [0.02, 0.13]], 18, 0.08, 4), 0xa5532d, 0.2),
     ]);

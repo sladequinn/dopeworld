@@ -262,7 +262,7 @@ export function brothMat(color: THREE.ColorRepresentation, r: number, kind: 'ste
           float e = 0.006;
           float a = brH(q), ax = brH(q + vec2(e, 0.0)), ay = brH(q + vec2(0.0, e));
           brG = vec2(ax - a, ay - a) / e * 0.009;
-          diffuseColor.rgb *= mix(vec3(0.66, 0.56, 0.46), vec3(1.10, 1.09, 1.05), smoothstep(0.28, 0.72, a));
+          diffuseColor.rgb *= mix(vec3(0.52, 0.44, 0.36), vec3(0.88, 0.87, 0.84), smoothstep(0.28, 0.72, a));
           diffuseColor.rgb *= 1.0 - 0.34 * smoothstep(0.72, 1.0, rr);
           vec2 fq = brTurn(vBr, -uSpin);
           float some = smoothstep(0.38, 0.62, texture2D(uNoise, fq * 2.6 + 0.2).r);
@@ -289,7 +289,7 @@ export function brothMat(color: THREE.ColorRepresentation, r: number, kind: 'ste
           vec3 V = normalize(vViewPosition); vec3 R = inverseTransformDirection(reflect(-V, normal), viewMatrix);
           float fres = 0.04 + 0.5 * pow(1.0 - max(dot(V, normal), 0.0), 4.0);
           float lamp = smoothstep(0.90, 0.985, dot(R, normalize(vec3(0.42, 0.80, 0.42)))) + 0.7 * smoothstep(0.93, 0.99, dot(R, normalize(vec3(-0.5, 0.75, 0.43))));
-          totalEmissiveRadiance += vec3(1.0, 0.86, 0.66) * (lamp * 0.13 + fres * smoothstep(-0.1, 0.9, R.y) * 0.35) * ${kind === 'sauce' ? '0.5' : '1.0'};
+          totalEmissiveRadiance += vec3(1.0, 0.86, 0.66) * (lamp * 0.13 + fres * smoothstep(-0.1, 0.9, R.y) * 0.35) * ${kind === 'sauce' ? '0.25' : '1.0'};
         }`,
       );
   };

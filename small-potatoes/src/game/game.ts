@@ -116,6 +116,7 @@ export class Game implements Env {
     this.service.onArrive = (at) => this.herd.announce(at);
     this.service.nav = this.herd.nav;
     this.herd.onDelivered = () => this.larder.sync(this.state.larder);
+    this.kitchen.cutaway(this.lanterns.gourdMat);
     this.scene.add(this.sky.root, this.terrain.root, this.kitchen.root, this.lanterns.root, this.scenery.root, this.spring.root, this.crops.root, this.par.mesh, this.cook.root, this.accent, this.herd.root, this.service.root);
     this.quality = new QualityControl(gl, this.post, this.light, this.sky, this.scenery);
     this.quality.set(this.settings.quality);
@@ -286,8 +287,19 @@ export class Game implements Env {
     if (show) {
       this.play('sizzle', { gain: 0.8 });
       this.ui.toast('The oven catches. Down the slope, the day takes the hint.', 6);
-      this.wide = 0.001;
-      this.rig.to(this.duskShot(0), 5);
+      // Stay with the fire a moment, then dip to the valley. Flying there would go through the roof.
+      const o = kitchenPoint(K.oven.x, K.oven.z);
+      const y = this.player.pos.y;
+      this.rig.to({ pos: V(o.x + 0.5, y + 1.3, o.z + 2.75), look: V(o.x + 0.32, y + 0.8, o.z + 0.3), fov: 42 }, 1.4);
+      const still = () => this.rig.inShot && !this.activity && !this.ui.modal && !this.seat;
+      this.later(3, () => {
+        if (!still()) return;
+        this.fade(() => {
+          if (!still()) return;
+          this.wide = 0.001;
+          this.rig.to(this.duskShot(0), 0);
+        });
+      });
     }
   }
   private duskShot(t: number): Shot {

@@ -377,7 +377,7 @@ export class Kitchen {
   }
 
   /** Dissolves whatever stands between the camera and the cook while she is under the roof. */
-  private cutaway(m: THREE.MeshStandardMaterial, all = false) {
+  cutaway(m: THREE.MeshStandardMaterial, all = false) {
     const prev = m.onBeforeCompile;
     const key = m.customProgramCacheKey();
     m.onBeforeCompile = (s, gl) => {

@@ -32,7 +32,7 @@ function mountain(): THREE.BufferGeometry {
     .ell([0.09, 0.985, 0.87], [0.07, 0.06, 0.07], { ...rock, color: '#9a8d83', k: 0.04, mirror: true })
     .ell([0.31, 0.99, 0.67], [0.16, 0.13, 0.14], { ...rock, color: '#a2897b', k: 0.09, mirror: true })
     .ell([0, 0.63, 0.74], [0.31, 0.12, 0.19], { ...rock, k: 0.08 });
-  const snow = new THREE.Color('#f3f7ff');
+  const snow = new THREE.Color('#c3cee4');
   const moss = new THREE.Color('#5f8f3c');
   const lush = new THREE.Color('#86ad48');
   const soil = new THREE.Color('#7a4f33');

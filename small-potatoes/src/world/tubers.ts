@@ -74,7 +74,7 @@ export function tuberGeo(t: Tuber, u0 = 0, u1 = 1, detail = 1, seedOffset = 0): 
   }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const a = i * (nv + 1) + j;
-    idx.push(a, a + 1, a + nv + 1, a + 1, a + nv + 2, a + nv + 1);
+    idx.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2);
   }
   const g = new THREE.BufferGeometry();
   const skinCount = idx.length;

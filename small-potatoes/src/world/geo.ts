@@ -129,6 +129,10 @@ export function lathe(points: [number, number][], seg = 18, wobble = 0, seed = 0
   const curve = new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const pts = curve.getPoints(Math.max(6, points.length * 3));
   for (const q of pts) q.x = Math.max(0.0001, q.x);
+  // LatheGeometry faces outward only when the profile climbs, so a profile written top-down is turned round.
+  let climb = 0;
+  for (let i = 1; i < pts.length; i++) climb += (pts[i]!.x + pts[i - 1]!.x) * (pts[i]!.y - pts[i - 1]!.y);
+  if (climb < 0) pts.reverse();
   const g = new THREE.LatheGeometry(pts, seg);
   if (wobble) {
     const p = g.attributes.position!;

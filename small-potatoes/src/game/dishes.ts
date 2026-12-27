@@ -39,8 +39,8 @@ export function matchRecipe(parts: string[]): Recipe | null {
   return { dish: null, id: 'own', name, blurb: 'Not in any book. Smells right, though.', steps: ['peel', 'chop', 'stir', 'plate'], tags, parts, look: { style: 'medley', sauce: a.flesh2, garnish: '#6f9a5c' } };
 }
 
-const glossy = (c: THREE.ColorRepresentation, rough = 0.28) => new THREE.MeshStandardMaterial({ color: c, roughness: rough });
-const clayMat = surf({ kind: 'clay', color: 0xffffff, vertexColors: true, space: 'object', scale: 3, bump: 0.8, roughness: 0.6 });
+const glossy = (c: THREE.ColorRepresentation, rough = 0.28) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).multiplyScalar(0.74), roughness: rough });
+const clayMat = surf({ kind: 'clay', color: 0xffffff, vertexColors: true, space: 'object', scale: 3, bump: 0.3, roughness: 0.5 });
 const leafy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
 
 /** Flesh-coloured chunk of a tuber, cut faces and all. */
@@ -72,6 +72,24 @@ function leaf(len: number, w: number, curl = 0.35): THREE.BufferGeometry {
   return g;
 }
 const mound = (r: number, h: number, c: THREE.ColorRepresentation, wob = 0.12, seed = 1) => new THREE.Mesh(at(lathe([[0.001, h], [r * 0.5, h * 0.92], [r * 0.85, h * 0.55], [r, 0.004], [r * 0.9, 0]], 30, wob, seed), 0, 0, 0), brothMat(c, r, 'sauce'));
+
+const mashMat = surf({ kind: 'tuber', color: 0xffffff, vertexColors: true, space: 'object', scale: 7, bump: 0.16, roughness: 0.5 });
+/** A pressed round of mash: soft shoulders, sides that bulge and a surface the spoon has been over. */
+function mash(r: number, h: number, c: THREE.ColorRepresentation, seed: number): THREE.Mesh {
+  const g = lathe([[0.001, 0], [r * 0.86, 0], [r * 0.97, h * 0.16], [r * 1.01, h * 0.5], [r * 0.97, h * 0.82], [r * 0.86, h * 0.98], [r * 0.45, h * 1.02], [0.001, h * 1.02]], 56, 0.07, seed);
+  const p = g.attributes.position!;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const k = noise2(x * 55 + seed * 7 + 40, z * 55 + y * 70 + 40, seed) - 0.5;
+    p.setXYZ(i, x * (1 + k * 0.05), y + k * h * 0.14 * Number(y > h * 0.5), z * (1 + k * 0.05));
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(paint(g, new THREE.Color(c).multiplyScalar(0.8), 0.25, seed), mashMat);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
 
 export interface Plated {
   root: THREE.Group;
@@ -132,12 +150,12 @@ export function dishModel(r: Recipe): Plated {
     return m;
   };
   if (st === 'sauced' && main) {
-    group(...[0, 1, 2, 3, 4].map((i) => put(chip(main, i), -0.085 + i * 0.043, 0.055, Math.sin(i) * 0.012)));
-    if (roots[1]) group(...[0, 1, 2].map((i) => put(chip(roots[1]!, i + 2), -0.05 + i * 0.05, 0.05, 0.075)));
-    const sauce = mound(0.118, 0.066, r.look.sauce, 0.35, 5);
-    group(put(sauce, 0.0, 0.026, -0.012));
+    group(...[0, 1, 2, 3, 4].map((i) => put(chip(main, i), -0.104 + i * 0.052, 0.05, -0.02 + Math.sin(i * 2) * 0.03)));
+    if (roots[1]) group(...[0, 1, 2].map((i) => put(chip(roots[1]!, i + 2), -0.055 + i * 0.055, 0.046, 0.075)));
+    const sauce = mound(0.086, 0.046, r.look.sauce, 0.5, 5);
+    group(put(sauce, 0.0, 0.034, -0.012));
     const bits: THREE.Object3D[] = [];
-    for (let i = 0; i < 4; i++) bits.push(put(new THREE.Mesh(blob(0.015, 2, 0.05), glossy(r.look.garnish, 0.35)), Math.cos(i * 1.6 + 0.4) * 0.055, 0.087, Math.sin(i * 1.6 + 0.4) * 0.05 - 0.01));
+    for (let i = 0; i < 4; i++) bits.push(put(new THREE.Mesh(blob(0.015, 2, 0.05), glossy(r.look.garnish, 0.35)), Math.cos(i * 1.6 + 0.4) * 0.04, 0.078, Math.sin(i * 1.6 + 0.4) * 0.036 - 0.012));
     const egg = new THREE.Mesh(new THREE.SphereGeometry(0.033, 18, 12, 0, TAU, 0, Math.PI / 2), glossy(0xfff7e6, 0.4));
     const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.0165, 14, 10), glossy(0xf4a91e, 0.4));
     egg.rotation.x = Math.PI * 0.62;
@@ -157,12 +175,11 @@ export function dishModel(r: Recipe): Plated {
     for (let i = 0; i < 10; i++) crumbs.push(put(new THREE.Mesh(blob(0.009 + rr() * 0.006, 3, 0.26, 2.2, i), glossy(i % 3 ? r.look.garnish : 0x7bab3f, 0.55)), Math.cos(i * 2.4) * 0.09 * Math.sqrt(i / 10), 0.083, Math.sin(i * 2.4) * 0.09 * Math.sqrt(i / 10)));
     group(...crumbs, put(sprig(7, 0, 0.03, '#5d8f3a'), 0.02, 0.092, 0));
   } else if (st === 'layers') {
-    const disc = (y: number, c: THREE.ColorRepresentation, h: number, seed: number) => put(new THREE.Mesh(lathe([[0.001, h], [0.082, h * 0.98], [0.09, h * 0.7], [0.09, h * 0.2], [0.084, 0], [0.001, 0]], 34, 0.03, seed), glossy(c, 0.55)), 0, y, 0);
     const second = roots[1] ? (roots[1].id === 'puma-maki' ? '#8a62b0' : roots[1].flesh) : '#e8c860';
-    group(disc(0.022, main?.flesh ?? r.look.sauce, 0.036, 1));
-    group(disc(0.058, r.look.garnish, 0.018, 2), disc(0.076, second, 0.036, 3));
-    const olive = [0, 1, 2].map((i) => put(new THREE.Mesh(blob(0.013, 2, 0.05), glossy(0x2f2230, 0.3)), Math.cos(i * 2.1) * 0.038, 0.12, Math.sin(i * 2.1) * 0.038));
-    group(disc(0.112, r.look.sauce, 0.01, 4), ...olive, put(sprig(6, 0, 0.022, '#5d8f3a'), 0, 0.124, 0));
+    group(put(mash(0.09, 0.038, main?.flesh ?? r.look.sauce, 1), 0, 0.022, 0));
+    group(put(mash(0.093, 0.02, r.look.garnish, 2), 0, 0.057, 0), put(mash(0.088, 0.036, second, 3), 0, 0.074, 0));
+    const olive = [0, 1, 2].map((i) => put(new THREE.Mesh(blob(0.012, 2, 0.05), glossy(0x2f2230, 0.3)), Math.cos(i * 2.1) * 0.042, 0.122, Math.sin(i * 2.1) * 0.042));
+    group(put(mound(0.07, 0.013, r.look.sauce, 0.4, 4), 0, 0.107, 0), ...olive, put(sprig(6, 0, 0.022, '#5d8f3a'), 0, 0.123, 0));
   } else if (st === 'roast') {
     const all = roots.length ? roots : [tuber('amarilla')!];
     all.forEach((t, k) => {
@@ -174,7 +191,7 @@ export function dishModel(r: Recipe): Plated {
       const hs = slice(t, 0, 0.5, 0.7);
       hs.scale.setScalar(s);
       hs.rotation.set(0, -Math.PI / 2 + 0.3 - k * 0.2, 0.35);
-      group(put(w, Math.cos(a) * 0.075, 0.065, Math.sin(a) * 0.06), put(hs, Math.cos(a + 1) * 0.08, 0.06, Math.sin(a + 1) * 0.07 + 0.03));
+      group(put(w, Math.cos(a) * 0.075, 0.08, Math.sin(a) * 0.06), put(hs, Math.cos(a + 1) * 0.08, 0.074, Math.sin(a + 1) * 0.07 + 0.03));
     });
     const salsa = lathe([[0.02, 0], [0.032, 0], [0.042, 0.03], [0.038, 0.03], [0.02, 0.016]], 18);
     group(put(new THREE.Mesh(paint(salsa, 0x2f7d7a), clayMat), 0, 0.03, -0.1), put(new THREE.Mesh(new THREE.CircleGeometry(0.036, 18).rotateX(-Math.PI / 2), glossy(0x7d9a3c)), 0, 0.055, -0.1), put(sprig(12, 0.03, 0.12), 0, 0.03, 0));
