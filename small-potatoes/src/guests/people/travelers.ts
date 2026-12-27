@@ -97,8 +97,8 @@ export class Weaver extends Human {
         age: 1.1,
         hair: (s) =>
           s
-            .ell([0, 0.05, -0.05], [0.168, 0.168, 0.15], { color: '#3a3338', grain: 'wool', rough: 0.5, k: 0.02 })
-            .ell([0.075, 0.115, 0.075], [0.075, 0.05, 0.06], { color: '#4a4248', grain: 'wool', rough: 0.5, k: 0.02, mirror: true }),
+            .ell([0, 0.05, -0.05], [0.168, 0.168, 0.15], { color: '#3a3338', grain: 'wood', rough: 0.62, k: 0.02 })
+            .ell([0.075, 0.115, 0.075], [0.075, 0.05, 0.06], { color: '#3f373d', grain: 'wood', rough: 0.62, k: 0.02, mirror: true }),
       },
       brow: '#3a3338',
       sleeve: { color: DYE.cochineal, grain: 'cloth' },
@@ -353,7 +353,7 @@ export class Hiker extends Human {
         temples: '#2c1b18',
         cheeks: 1.05,
         hair: (s) => {
-          const h = { color: '#2c1b18', grain: 'wool' as const, rough: 0.6, k: 0.02 };
+          const h = { color: '#2c1b18', grain: 'wood' as const, rough: 0.65, k: 0.02 };
           s.ell([0, 0.05, -0.055], [0.168, 0.16, 0.14], h);
           for (const [x, y, z, r] of [[0.15, -0.06, -0.04, 0.05], [0.145, -0.13, -0.03, 0.046], [0.135, -0.19, -0.01, 0.036], [0.06, -0.16, -0.13, 0.07]] as const) s.ell([x, y, z], [r, r * 1.05, r], { ...h, mirror: true, k: 0.012 });
           s.ell([0.06, 0.1, 0.12], [0.055, 0.026, 0.03], { ...h, mirror: true, k: 0.012 });
@@ -594,8 +594,9 @@ export class Tourist extends Human {
       () => {
         const page = (front: boolean) =>
           sheet(12, 8, (u, t) => {
-            const x = (u - 0.5) * 0.27 * (front ? 1 : -1);
-            return [x, (t - 0.5) * 0.19, 0.012 * Math.sin(u * 5) + 0.006 * Math.sin(t * 9) + (front ? 0.0015 : -0.0015)];
+            // Both pages bend along the same curve, or one pokes through the other.
+            const s = front ? u : 1 - u;
+            return [(s - 0.5) * 0.27, (t - 0.5) * 0.19, 0.012 * Math.sin(s * 5) + 0.006 * Math.sin(t * 9) + (front ? 0.0015 : -0.0015)];
           });
         const p = new Part().add(page(true), { strip: 'flyer', repeat: 0.5, rough: 0.7, glow: 0.12, sway: 0.002 });
         const back = page(false);
@@ -624,7 +625,7 @@ export class Tourist extends Human {
     k.browUp += m.surprised * 0.5;
     const f = this.flyer;
     f.visible = hold > 0.4;
-    f.position.copy(k.hand[0]).add(v.set(-0.085, 0.045, 0.045));
+    f.position.copy(k.hand[0]).add(v.set(-0.118, 0.1, 0.045));
     f.rotation.set(-0.2 + read * -0.5 + m.surprised * 0.1 * Math.sin(p.t * 30), read * Math.PI * 0.88 + (1 - read) * -0.12, 0.06 * Math.sin(p.t * 1.4) + m.delighted * 0.5 * Math.sin(p.t * 12));
     this.setHalo(this.rec, Math.sin(p.t * 5) > 0 ? 0.8 : 0.0);
   }

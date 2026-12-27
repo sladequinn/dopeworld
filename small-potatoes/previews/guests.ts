@@ -87,8 +87,8 @@ function paint(p: Part, color: string, rough = 0.9): THREE.Mesh {
   const p = new Part();
   for (let i = 0; i < 11; i++) {
     const a = Math.PI + (i / 10 - 0.5) * 3.2;
-    const h = 9 + 9 * Math.abs(Math.sin(i * 2.3)) + (i === 6 ? 8 : 0);
-    const g = new THREE.ConeGeometry(9 + 3 * Math.sin(i), h, 22, 14);
+    const h = 8 + 6 * Math.abs(Math.sin(i * 2.3)) + (i === 6 ? 4 : 0);
+    const g = new THREE.ConeGeometry(13 + 3 * Math.sin(i), h, 22, 14);
     p.add(g, { pos: [Math.sin(a) * 44, h / 2 - 4, Math.cos(a) * 44], tint: (q, _n, c) => { const k = q.y + 1.6 * noise3(q.x * 0.6, q.y * 0.5, q.z * 0.6); c.set(k > h * 0.52 - 4 ? '#f4f8ff' : '#7d8aa0'); } });
   }
   const m = paint(p, '#ffffff');
@@ -103,7 +103,7 @@ const stool = paint(
     .add(tube([[0, 0.41, -0.15], [0, 0, -0.23]], 0.022), { color: '#6f4528' }),
   '#ffffff',
 );
-paint(
+const table = paint(
   new Part()
     .add(lathe([[0.01, 0.54], [0.36, 0.54], [0.38, 0.57], [0.36, 0.6], [0.01, 0.603]], { segs: 34, warp: (a) => 0.015 * Math.sin(a * 5) }), { color: '#94633c', pos: [1.35, 0, 0.35] })
     .add(new THREE.CylinderGeometry(0.06, 0.1, 0.55, 12), { color: '#6f4528', pos: [1.35, 0.27, 0.35] })
@@ -115,7 +115,7 @@ paint(
 // ---- warm lights: carved gourds and clay fire bowls ----
 const flames: { light?: THREE.PointLight; power: number; halo: THREE.Mesh; core: THREE.Mesh; seed: number }[] = [];
 const quad = new THREE.PlaneGeometry(2, 2);
-function warm(at: V3, power: number, size: number, shadow: boolean, light = true, color = 0xffae62): void {
+function warm(at: V3, power: number, size: number, shadow: boolean, light = true, color = 0xffae62, parent: THREE.Object3D = scene): void {
   let l: THREE.PointLight | undefined;
   if (light) {
     l = new THREE.PointLight(color, power, 11, 1.7);
@@ -127,42 +127,63 @@ function warm(at: V3, power: number, size: number, shadow: boolean, light = true
       l.shadow.normalBias = 0.04;
       l.shadow.radius = 4;
     }
-    scene.add(l);
+    parent.add(l);
   }
   const halo = new THREE.Mesh(quad, haloMaterial(color));
   halo.position.set(...at);
   halo.scale.setScalar(size);
-  scene.add(halo);
+  parent.add(halo);
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), new THREE.MeshStandardMaterial({ color: 0x552200, emissive: 0xffb45a, emissiveIntensity: 3 }));
   core.position.set(...at);
   core.scale.set(1, 1.5, 1);
-  scene.add(core);
+  parent.add(core);
   flames.push({ light: l, power, halo, core, seed: at[0] * 3 + at[2] });
 }
-function gourd(x: number, y: number, z: number): void {
+function gourd(x: number, y: number, z: number, parent: THREE.Object3D): void {
   const p = new Part().add(lathe([[0.03, -0.15], [0.12, -0.12], [0.155, -0.02], [0.12, 0.09], [0.05, 0.16], [0.045, 0.22]], { segs: 26 }), { color: '#c9772f' });
   const m = new THREE.Mesh(p.build(), new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xff8a30, emissiveIntensity: 0.5, roughness: 0.6, transparent: true, opacity: 0.86 }));
   m.position.set(x, y, z);
-  scene.add(m);
+  parent.add(m);
   lanterns.push(m);
 }
 const lanterns: THREE.Mesh[] = [];
 {
   const p = new Part();
-  for (const [x, z] of [[-2.0, 1.5], [2.35, 0.7]] as const) {
-    p.add(tube([[x, 0, z], [x * 1.01, 1.2, z], [x * 0.98, 2.25, z], [x * 0.86, 2.32, z]], 0.04), { color: '#6b4429' });
-    p.add(tube([[x * 0.86, 2.32, z], [x * 0.86, 2.13, z]], 0.007), { color: '#d9c08e' });
-  }
   for (const [x, z] of [[-1.7, -1.9], [1.9, -1.7], [-2.9, -0.4]] as const) p.add(bowlGeo(0.24), { pos: [x, -0.045, z] });
   paint(p, '#ffffff');
 }
-gourd(-1.72, 1.98, 1.5);
-gourd(2.02, 1.98, 0.7);
-warm([-1.72, 1.98, 1.5], 17, 0.6, true);
-warm([2.02, 1.98, 0.7], 14, 0.6, false);
+function post(side: number, power: number, shadow: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const p = new Part()
+    .add(tube([[0, 0, 0], [side * 0.02, 1.2, 0], [side * -0.04, 2.25, 0], [side * -0.3, 2.32, 0]], 0.04), { color: '#6b4429' })
+    .add(tube([[side * -0.3, 2.32, 0], [side * -0.3, 2.13, 0]], 0.007), { color: '#d9c08e' });
+  g.add(paint(p, '#ffffff'));
+  gourd(side * -0.3, 1.98, 0, g);
+  warm([side * -0.3, 1.98, 0], power, 0.6, shadow, true, 0xffae62, g);
+  scene.add(g);
+  return g;
+}
+const posts = [post(-1, 17, true), post(1, 14, false)] as const;
 warm([-1.7, 0.27, -1.9], 7, 0.55, false, true, 0xff7a30);
 warm([1.9, 0.27, -1.7], 7, 0.55, false, true, 0xff7a30);
 warm([-2.9, 0.27, -0.4], 0, 0.45, false, false, 0xff7a30);
+// A fire bowl for the whole company to stand around; out of sight for single guests.
+const hearth = new THREE.Group();
+hearth.add(paint(new Part().add(bowlGeo(0.34), { pos: [0, -0.045, 0] }), '#ffffff'));
+warm([0, 0.36, 0], 0, 0.8, false, true, 0xff9a4a, hearth);
+const hearthFlame = flames[flames.length - 1]!;
+hearth.position.set(0.2, 0, 3.1);
+scene.add(hearth);
+
+function stage(everyone: boolean): void {
+  posts[0].position.set(everyone ? -4.5 : -2.0, 0, everyone ? -0.9 : 1.5);
+  posts[1].position.set(everyone ? 4.75 : 2.35, 0, everyone ? -0.9 : 0.7);
+  hearthFlame.power = everyone ? 26 : 0;
+  // Scaled, not hidden: a changing light count would recompile every shader.
+  hearth.scale.setScalar(everyone ? 1 : 0.0001);
+  table.visible = !everyone;
+}
+stage(false);
 
 const stars = new THREE.Points(
   new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 700 }, (_, i) => { const a = i * 2.39996; const y = 0.08 + 0.9 * ((i * 0.618) % 1); const c = Math.sqrt(1 - y * y); return [Math.cos(a) * c * 120, y * 120, Math.sin(a) * c * 120]; }).flat(), 3)),
@@ -239,6 +260,7 @@ function frame(def: GuestDef): void {
 
 function show(id: GuestId, at: 'seat' | 'entry' = 'seat'): Guest {
   clear();
+  stage(false);
   current = GUESTS.find((g) => g.id === id)!;
   const n = current.story.length;
   visit = Math.min(Math.max(1, visit), n);
@@ -329,14 +351,15 @@ async function playVisit(): Promise<void> {
 
 function group(): void {
   clear();
+  stage(true);
   const place: [GuestId, number, number][] = [
-    ['phuyu', -2.35, -2.3], ['huchuy', 1.75, -2.5], ['amaru', -0.35, -1.75], ['tourist', -0.95, 0.55], ['muleteer', 1.05, -0.25],
-    ['weaver', 0.35, 0.75], ['hiker', -1.75, 0.0], ['ukuku', 2.5, -0.2], ['apacheta', -2.75, 0.35], ['phuska', 1.7, 0.75],
-    ['muki', -0.25, 1.35], ['chicotillos', 3.35, 0.95],
+    ['phuyu', -2.75, -2.2], ['amaru', -0.45, -1.8], ['huchuy', 2.45, -2.2],
+    ['apacheta', -3.7, -0.1], ['phuska', -2.8, 0.3], ['hiker', -2.0, -0.1], ['tourist', -1.3, 0.15], ['weaver', 0.4, 0.3], ['muleteer', 1.05, -0.3], ['ukuku', 3.55, -0.1],
+    ['muki', -0.45, 1.3], ['chicotillos', 1.95, 1.0],
   ];
   for (const [id, x, z] of place) spawn(id, new THREE.Vector3(x, 0, z), Math.atan2(0.3 * -x, 6 - z));
-  orbit.target.set(0.2, 1.1, -0.5);
-  camera.position.set(0.4, 2.15, 9.2);
+  orbit.target.set(0.1, 1.2, -0.5);
+  camera.position.set(0.2, 2.0, 9.6);
   orbit.update();
   for (const b of document.querySelectorAll('#guests button')) b.setAttribute('aria-current', String((b as HTMLElement).dataset.id === 'all'));
   $('name').textContent = 'Everyone';

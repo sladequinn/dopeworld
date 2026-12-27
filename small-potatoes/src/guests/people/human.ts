@@ -122,7 +122,7 @@ function headGeo(h: HeadLook): THREE.BufferGeometry {
     s.cone([0.036, -0.044, 0.182], [0.062, -0.1, 0.152], 0.004 * age, 0.003, line);
   }
   h.hair?.(s);
-  if (h.temples) s.ell([0.146 * w, 0.045, 0.028], [0.034, 0.075, 0.058], { color: h.temples, grain: 'wool', rough: 0.65, k: 0.012, mirror: true });
+  if (h.temples) s.ell([0.146 * w, 0.045, 0.028], [0.034, 0.075, 0.058], { color: h.temples, grain: 'wood', rough: 0.68, k: 0.012, mirror: true });
   return s.build({ min: [-0.27, -0.3, -0.3], max: [0.27, 0.27, 0.27], cell: 0.0115 });
 }
 
