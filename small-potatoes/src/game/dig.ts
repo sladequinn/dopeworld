@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { clamp, damp, easeOutBack, noise2, rng, smooth, TAU } from '../core/math';
 import { tuber, type Tuber } from '../content';
-import { type PlotPos, sAt } from '../world/layout';
+import { PLOTS, type PlotPos, sAt } from '../world/layout';
 import { blob, paint } from '../world/geo';
 import { surf } from '../world/materials';
-import { CROP_PLANTS, leafMat, plantGeo } from '../world/plants';
+import { leafMat } from '../world/plants';
 import { bedSurface, digHole } from '../world/terrain';
 import { faceMat, skinMat, tuberGeo, tuberMesh } from '../world/tubers';
 import type { Activity, Env } from './env';
@@ -121,8 +121,9 @@ export class Dig implements Activity {
     this.root.add(this.clods);
     this.writeSoil();
 
-    const look = CROP_PLANTS.find((c) => c.id === def.id)!;
-    this.plant = new THREE.Mesh(plantGeo(look.style, look.leaf, look.flower, def.id.length * 7 + def.id.charCodeAt(1), true), leafMat);
+    const around = PLOTS.filter((p) => Math.hypot(p.x - plot.x, p.z - plot.z) < 2.6).flatMap((p) => env.state.plots[p.id]?.crop ?? []);
+    env.crops.closeUp(around);
+    this.plant = new THREE.Mesh(env.crops.fine(def.id), leafMat);
     this.plant.position.set(0, 0.24, -0.06);
     this.plant.castShadow = true;
     this.root.add(this.plant);
@@ -228,7 +229,7 @@ export class Dig implements Activity {
     }
     const at = new THREE.Vector3(this.c.x + x, this.c.y + 0.2, this.c.z + z);
     this.env.par.burst(Math.round(5 + power * 6), () => ({
-      pos: at, spread: 0.06, size: 0.012 + Math.random() * 0.022, life: 1.1, kind: 1, alpha: 1, gravity: 5.2, floor: this.c.y + 0.12, color: Math.random() < 0.5 ? 0x8c5a38 : 0x6b4128,
+      pos: at, spread: 0.06, size: 0.012 + Math.random() * 0.022, life: 1.1, kind: 1, alpha: 1, gravity: 5.2, floor: this.c.y + 0.12, color: Math.random() < 0.5 ? 0x7a5236 : 0x573722,
       vel: new THREE.Vector3(ux * (0.35 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.4, 0.7 + Math.random() * 1.0, uz * (0.35 + Math.random() * 0.6) + (Math.random() - 0.5) * 0.4),
     }));
     this.env.par.emit({ pos: at, spread: 0.08, size: 0.22, grow: 0.25, life: 0.9, alpha: 0.13, color: 0xb08a63, vel: new THREE.Vector3(ux * 0.2, 0.2, uz * 0.2) });
@@ -259,7 +260,7 @@ export class Dig implements Activity {
     this.held = null;
     t.vel.set((Math.random() - 0.5) * 0.4, 2.1, 0.25);
     const at = this.c.clone().add(t.home).setY(this.c.y + 0.16);
-    env.par.burst(26, () => ({ pos: at, spread: 0.08, size: 0.012 + Math.random() * 0.026, life: 1.3, kind: 1, alpha: 1, gravity: 5.6, floor: this.c.y + 0.13, color: Math.random() < 0.5 ? 0x8c5a38 : 0x6b4128, vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 1.5) }));
+    env.par.burst(26, () => ({ pos: at, spread: 0.08, size: 0.012 + Math.random() * 0.026, life: 1.3, kind: 1, alpha: 1, gravity: 5.6, floor: this.c.y + 0.13, color: Math.random() < 0.5 ? 0x7a5236 : 0x573722, vel: new THREE.Vector3((Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.6, (Math.random() - 0.5) * 1.5) }));
     env.par.burst(3, () => ({ pos: at, spread: 0.1, size: 0.35, grow: 0.5, life: 1.0, alpha: 0.16, color: 0xb08a63 }));
     env.play('pop');
     for (const b of this.bits) {
@@ -531,11 +532,11 @@ export class Dig implements Activity {
 
   dispose() {
     digHole.value.z = 0;
+    this.env.crops.closeUp([]);
     for (const t of this.tubers) t.mesh.removeFromParent();
     for (const h of this.reveal?.halves ?? []) this.env.scene.remove(h);
     this.env.scene.remove(this.root);
     this.soil.geometry.dispose();
-    this.plant.geometry.dispose();
     this.env.accent.intensity = 0;
     this.env.ui.tool(null);
     this.env.cook.pose = 'free';

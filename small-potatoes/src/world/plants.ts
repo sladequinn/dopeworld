@@ -31,9 +31,24 @@ export function leaf(len: number, w: number, curl = 0.35, fold = 0.25): THREE.Bu
   return g;
 }
 
-function flower(petals: number, r: number, color: string, eye: string): THREE.BufferGeometry {
+/** The same leaf for close-ups: a rounded outline, a slight ripple, and uv.x running edge to edge. */
+function fineLeaf(len: number, w: number, curl = 0.35, fold = 0.25): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 1, 6, 10);
+  const p = g.attributes.position!;
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i) * 2;
+    const t = 0.5 - p.getY(i);
+    const hw = Math.sin(Math.PI * Math.min(1, t * 0.97 + 0.015) ** 0.72) ** 0.7 * w * 0.5;
+    const y = Math.sin(t * 1.9) * curl * len * 0.55 - t * t * curl * len * 0.5;
+    p.setXYZ(i, s * hw, y + Math.abs(s) ** 1.5 * hw * fold + Math.sin(t * 17 + s * 2) * s * s * len * 0.02, t * len);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+function flower(petals: number, r: number, color: string, eye: string, petal = leaf): THREE.BufferGeometry {
   const out: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < petals; i++) out.push(paint(at(leaf(r, r * 0.95, 0.3), 0, 0, 0, (i / petals) * TAU, -0.35), color, 0.1));
+  for (let i = 0; i < petals; i++) out.push(paint(at(petal(r, r * 0.95, 0.3), 0, 0, 0, (i / petals) * TAU, -0.35), color, 0.1));
   out.push(paint(at(new THREE.SphereGeometry(r * 0.27, 6, 4), 0, r * 0.12, 0), eye));
   return merge(out);
 }
@@ -64,11 +79,24 @@ function shade(g: THREE.BufferGeometry, h: number): THREE.BufferGeometry {
   return g;
 }
 
-export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed: number, mature: boolean): THREE.BufferGeometry {
+export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed: number, mature: boolean, close = false): THREE.BufferGeometry {
   const r: Rng = rng(seed);
   const g: THREE.BufferGeometry[] = [];
   const tint = (v = 0.3) => new THREE.Color(leafC).multiplyScalar(1 - v / 2 + r() * v).lerp(new THREE.Color(0xb9c25a), r() * 0.16);
-  const put = (geo: THREE.BufferGeometry, x: number, y: number, z: number, ry: number, rx: number, c: THREE.ColorRepresentation) => g.push(paint(at(geo, x, y, z, ry, rx), c, 0.12));
+  const put = (geo: THREE.BufferGeometry, x: number, y: number, z: number, ry: number, rx: number, c: THREE.ColorRepresentation) => {
+    const m = paint(at(geo, x, y, z, ry, rx), c, 0.12);
+    if (close && geo.type === 'PlaneGeometry') {
+      const col = m.attributes.color!;
+      const uv = m.attributes.uv!;
+      for (let i = 0; i < col.count; i++) {
+        const d = Math.abs(uv.getX(i) - 0.5) * 2;
+        const v = d < 0.05 ? 1.45 : 1.02 - d * 0.16;
+        col.setXYZ(i, col.getX(i) * v, col.getY(i) * v, col.getZ(i) * v);
+      }
+    }
+    g.push(m);
+  };
+  const blade = close ? fineLeaf : leaf;
   let H = 0.45;
   if (style === 'potato') {
     H = 0.5;
@@ -82,10 +110,10 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       for (let k = 0; k < 6; k++) {
         const t = 0.3 + (k / 6) * 0.7;
         const la = a + k * 2.2 + r();
-        put(leaf(0.15 + r() * 0.06, 0.095 + r() * 0.03, 0.5), tip.x * t, h * t, tip.z * t, la, -0.15 - r() * 0.35, tint());
+        put(blade(0.15 + r() * 0.06, 0.095 + r() * 0.03, 0.5), tip.x * t, h * t, tip.z * t, la, -0.15 - r() * 0.35, tint());
       }
       if (mature && s % 2 === 0) {
-        for (let k = 0; k < 3; k++) g.push(at(flower(5, 0.05, flowerC, '#f0b52e'), tip.x + (r() - 0.5) * 0.1, h + 0.05 + r() * 0.05, tip.z + (r() - 0.5) * 0.1, r() * 6, r() * 0.6));
+        for (let k = 0; k < 3; k++) g.push(at(flower(5, 0.05, flowerC, '#f0b52e', blade), tip.x + (r() - 0.5) * 0.1, h + 0.05 + r() * 0.05, tip.z + (r() - 0.5) * 0.1, r() * 6, r() * 0.6));
       }
     }
   } else if (style === 'vine') {
@@ -95,9 +123,9 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       const l = 0.3 + r() * 0.2;
       for (let k = 0; k < 5; k++) {
         const t = (k + 0.6) / 5;
-        put(leaf(0.15, 0.17, 0.35), Math.cos(a) * l * t, 0.07 + Math.sin(t * 2.6) * 0.09, Math.sin(a) * l * t, -a + Math.PI / 2 + (r() - 0.5) * 1.6, -0.2 - r() * 0.3, tint());
+        put(blade(0.15, 0.17, 0.35), Math.cos(a) * l * t, 0.07 + Math.sin(t * 2.6) * 0.09, Math.sin(a) * l * t, -a + Math.PI / 2 + (r() - 0.5) * 1.6, -0.2 - r() * 0.3, tint());
       }
-      if (mature && s % 3 === 0) g.push(at(flower(5, 0.06, flowerC, '#7a3f8f'), Math.cos(a) * l * 0.7, 0.19, Math.sin(a) * l * 0.7, 0, 0.5));
+      if (mature && s % 3 === 0) g.push(at(flower(5, 0.06, flowerC, '#7a3f8f', blade), Math.cos(a) * l * 0.7, 0.19, Math.sin(a) * l * 0.7, 0, 0.5));
     }
   } else if (style === 'clover') {
     H = 0.3;
@@ -109,8 +137,8 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       const z = Math.sin(a) * q;
       g.push(paint(beam(new THREE.Vector3(x * 0.3, 0, z * 0.3), new THREE.Vector3(x, h, z), 0.006, 0.005, { sides: 3 }), 0xb0605a));
       const c = tint();
-      for (let k = 0; k < 3; k++) put(leaf(0.065, 0.075, 0.3), x, h, z, (k / 3) * TAU + a, 0.05, c);
-      if (mature && s % 5 === 0) g.push(at(flower(5, 0.04, flowerC, '#d98a1f'), x, h + 0.06, z));
+      for (let k = 0; k < 3; k++) put(blade(0.065, 0.075, 0.3), x, h, z, (k / 3) * TAU + a, 0.05, c);
+      if (mature && s % 5 === 0) g.push(at(flower(5, 0.04, flowerC, '#d98a1f', blade), x, h + 0.06, z));
     }
   } else if (style === 'succulent') {
     H = 0.3;
@@ -118,8 +146,8 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       const a = s * 2.4;
       const q = Math.sqrt(s / 30) * 0.25;
       const h = 0.09 + (1 - q * 2.6) * 0.2 + r() * 0.03;
-      put(leaf(0.12, 0.12, 0.15, 0.1), Math.cos(a) * q, h, Math.sin(a) * q, -a + Math.PI / 2, -0.25 - r() * 0.3, tint(0.2));
-      if (mature && s % 7 === 2) g.push(at(flower(5, 0.028, flowerC, '#c07a1f'), Math.cos(a) * q, h + 0.08, Math.sin(a) * q));
+      put(blade(0.12, 0.12, 0.15, 0.1), Math.cos(a) * q, h, Math.sin(a) * q, -a + Math.PI / 2, -0.25 - r() * 0.3, tint(0.2));
+      if (mature && s % 7 === 2) g.push(at(flower(5, 0.028, flowerC, '#c07a1f', blade), Math.cos(a) * q, h + 0.08, Math.sin(a) * q));
     }
   } else if (style === 'climber') {
     H = 0.75;
@@ -131,7 +159,7 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       const a = s * 2.4;
       const h = 0.05 + (s / 42) * 0.7;
       const q = 0.18 * (1 - h) + 0.03 + r() * 0.03;
-      put(leaf(0.085, 0.105, 0.2), Math.cos(a) * q, h, Math.sin(a) * q, -a + Math.PI / 2, 0.35 + r() * 0.4, tint());
+      put(blade(0.085, 0.105, 0.2), Math.cos(a) * q, h, Math.sin(a) * q, -a + Math.PI / 2, 0.35 + r() * 0.4, tint());
       if (mature && s % 5 === 1) {
         g.push(paint(at(new THREE.ConeGeometry(0.022, 0.09, 6), Math.cos(a) * (q + 0.05), h, Math.sin(a) * (q + 0.05), -a + Math.PI / 2, -1.9), flowerC, 0.2));
       }
@@ -145,7 +173,7 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       const x = Math.cos(a) * q;
       const z = Math.sin(a) * q;
       g.push(paint(beam(new THREE.Vector3(x * 0.4, 0, z * 0.4), new THREE.Vector3(x, h, z), 0.007, 0.004, { sides: 3 }), 0x7b7048));
-      for (let k = 0; k < 7; k++) for (const o of [0, Math.PI]) put(leaf(0.055, 0.034, 0.25), x * (0.4 + (k / 7) * 0.6), h * ((k + 1) / 7), z * (0.4 + (k / 7) * 0.6), k * 1.57 + o + a, -0.35, tint());
+      for (let k = 0; k < 7; k++) for (const o of [0, Math.PI]) put(blade(0.055, 0.034, 0.25), x * (0.4 + (k / 7) * 0.6), h * ((k + 1) / 7), z * (0.4 + (k / 7) * 0.6), k * 1.57 + o + a, -0.35, tint());
       if (mature) g.push(paint(at(new THREE.SphereGeometry(0.018, 5, 4), x, h + 0.015, z, 0, 0, 0, [1, 1.6, 1]), flowerC));
     }
   } else if (style === 'fern') {
@@ -158,7 +186,7 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       g.push(paint(beam(new THREE.Vector3(0, 0, 0), new THREE.Vector3(x, h, z), 0.01, 0.005, { sides: 4 }), 0x5f7a3a));
       for (let k = 0; k < 9; k++) {
         const t = 0.25 + (k / 9) * 0.75;
-        for (const o of [-1, 1]) put(leaf(0.15 * (1.2 - t * 0.6), 0.026, 0.4), x * t, h * t, z * t, a + o * 1.15 + k * 0.5, -0.45, tint());
+        for (const o of [-1, 1]) put(blade(0.15 * (1.2 - t * 0.6), 0.026, 0.4), x * t, h * t, z * t, a + o * 1.15 + k * 0.5, -0.45, tint());
       }
       if (mature && s % 2 === 0) g.push(paint(at(new THREE.ConeGeometry(0.02, 0.05, 6), x, h + 0.03, z, 0, Math.PI), flowerC));
     }
@@ -166,7 +194,7 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
     H = 0.6;
     for (let s = 0; s < 40; s++) {
       const a = s * 2.4;
-      put(leaf(0.5 + r() * 0.2, 0.022, 0.75, 0.6), Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, -a + Math.PI / 2, -0.95 - r() * 0.35, tint(0.4));
+      put(blade(0.5 + r() * 0.2, 0.022, 0.75, 0.6), Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05, -a + Math.PI / 2, -0.95 - r() * 0.35, tint(0.4));
     }
   } else {
     H = 0.32;
@@ -177,8 +205,8 @@ export function plantGeo(style: PlantStyle, leafC: string, flowerC: string, seed
       const x = Math.cos(a) * q;
       const z = Math.sin(a) * q;
       g.push(paint(beam(new THREE.Vector3(x * 0.4, 0, z * 0.4), new THREE.Vector3(x, h, z), 0.005, 0.004, { sides: 3 }), 0x6f9a4a));
-      for (let k = 0; k < 5; k++) put(leaf(0.07, 0.014, 0.4), x * (0.4 + (k / 5) * 0.5), h * (0.2 + k * 0.14), z * (0.4 + (k / 5) * 0.5), k * 2.1 + a, -0.5, tint());
-      if (mature) g.push(at(flower(8, 0.034, flowerC, '#f0b52e'), x, h + 0.005, z, r() * 6, (r() - 0.5) * 0.4));
+      for (let k = 0; k < 5; k++) put(blade(0.07, 0.014, 0.4), x * (0.4 + (k / 5) * 0.5), h * (0.2 + k * 0.14), z * (0.4 + (k / 5) * 0.5), k * 2.1 + a, -0.5, tint());
+      if (mature) g.push(at(flower(8, 0.034, flowerC, '#f0b52e', blade), x, h + 0.005, z, r() * 6, (r() - 0.5) * 0.4));
     }
   }
   const m = merge(g);

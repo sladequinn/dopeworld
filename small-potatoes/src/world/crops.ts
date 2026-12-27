@@ -18,6 +18,8 @@ const Q = new THREE.Quaternion();
 const Y = new THREE.Vector3(0, 1, 0);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
+const seedOf = (id: string) => id.length * 7 + id.charCodeAt(1);
+
 /** Every plant and soil mound on the farm, instanced per species. */
 export class Crops {
   readonly root = new THREE.Group();
@@ -28,9 +30,26 @@ export class Crops {
   /** Per-plot squash used while a plant is being dug or picked. */
   readonly shake = new Map<string, number>();
 
+  private far = new Map<string, THREE.BufferGeometry>();
+  private near = new Map<string, THREE.BufferGeometry>();
+
+  /** A grown plant with finely cut leaves, kept once built. */
+  fine(id: string): THREE.BufferGeometry {
+    let g = this.near.get(id);
+    if (!g) {
+      const c = CROP_PLANTS.find((q) => q.id === id)!;
+      this.near.set(id, (g = plantGeo(c.style, c.leaf, c.flower, seedOf(id), true, true)));
+    }
+    return g;
+  }
+  /** Shows these species with fine leaves while the camera is down at the soil, and the rest as usual. */
+  closeUp(ids: readonly string[]) {
+    for (const [id, m] of this.grown) m.geometry = ids.includes(id) ? this.fine(id) : this.far.get(id)!;
+  }
+
   constructor() {
     for (const c of CROP_PLANTS) {
-      const seed = c.id.length * 7 + c.id.charCodeAt(1);
+      const seed = seedOf(c.id);
       for (const [map, mature] of [[this.young, false], [this.grown, true]] as const) {
         const m = new THREE.InstancedMesh(plantGeo(c.style, c.leaf, c.flower, seed, mature), leafMat, PLOTS.length);
         m.castShadow = mature;
@@ -38,6 +57,7 @@ export class Crops {
         m.frustumCulled = false;
         m.count = 0;
         map.set(c.id, m);
+        if (mature) this.far.set(c.id, m.geometry);
         this.root.add(m);
       }
     }

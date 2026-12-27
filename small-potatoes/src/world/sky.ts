@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, noise2, ridged, rng, smooth, TAU } from '../core/math';
 import { ATMO, ATMO_PARS } from './atmosphere';
 import { type Daylight } from './daylight';
-import { CLOUD_Y } from './layout';
+import { CLOUD_Y, groundAt } from './layout';
 import { noiseTex } from './materials';
 
 const SKY_FS = /* glsl */ `
@@ -240,8 +240,22 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
 }`;
 
+const FLOOR = { half: 52, res: 160 };
+/** Ground height by position, so mist can thin out where it meets the ground. */
+function floorTexture(): THREE.DataTexture {
+  const { half, res } = FLOOR;
+  const data = new Uint16Array(res * res);
+  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+    data[j * res + i] = THREE.DataUtils.toHalfFloat(groundAt(((i + 0.5) / res - 0.5) * 2 * half, ((j + 0.5) / res - 0.5) * 2 * half));
+  }
+  const tex = new THREE.DataTexture(data, res, res, THREE.RedFormat, THREE.HalfFloatType);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 const PUFF_VS = /* glsl */ `
-attribute vec4 aPuff; attribute vec4 aSeed; uniform float uTime, uRise, uLift; varying vec2 vUv; varying float vA; varying float vS; varying vec3 vW;
+attribute vec4 aPuff; attribute vec4 aSeed; uniform float uTime, uRise, uLift; varying vec2 vUv; varying float vA; varying float vS; varying vec3 vW; varying vec3 vP;
 void main() {
   float t = uTime * aSeed.x;
   float along = fract(aSeed.y + t * 0.012);
@@ -255,11 +269,12 @@ void main() {
   float dist = -mv.z;
   mv.xy += (position.xy) * vec2(s * 1.9, s * 0.8);
   vUv = position.xy + 0.5; vS = aSeed.z; vW = c;
+  vP = cameraPosition + transpose(mat3(viewMatrix)) * mv.xyz;
   vA = smoothstep(0.0, 0.25, along) * smoothstep(1.0, 0.7, along) * smoothstep(5.0, 15.0, dist);
   gl_Position = projectionMatrix * mv;
 }`;
 const PUFF_FS = /* glsl */ `
-uniform sampler2D uNoise; uniform float uTime, uAmt; uniform vec3 uLit, uShade; varying vec2 vUv; varying float vA; varying float vS; varying vec3 vW;
+uniform sampler2D uNoise, uFloor; uniform float uTime, uAmt; uniform vec3 uLit, uShade; varying vec2 vUv; varying float vA; varying float vS; varying vec3 vW; varying vec3 vP;
 ${ATMO_PARS}
 void main() {
   vec2 q = (vUv - 0.5) * 2.0;
@@ -267,6 +282,8 @@ void main() {
   if (r <= 0.0) discard;
   float n = texture2D(uNoise, vUv * vec2(0.42, 0.22) + vS * 3.1 + uTime * 0.004).r * 0.65 + texture2D(uNoise, vUv * vec2(0.95, 0.5) - vS + vec2(uTime * 0.008, 0.0)).r * 0.4;
   float a = smoothstep(0.30, 0.95, n * (0.45 + r * 0.75)) * r;
+  // A flat card cutting through the yard would leave a straight line.
+  a *= smoothstep(0.0, 2.2, vP.y - texture2D(uFloor, vP.xz / ${(FLOOR.half * 2).toFixed(1)} + 0.5).r);
   vec3 c = mix(uShade, uLit, clamp(vUv.y * 0.75 + n * 0.4, 0.0, 1.0));
   vec3 v = normalize(vW - cameraPosition);
   c = mix(c, uAtmo[1].rgb, 0.35);
@@ -348,7 +365,7 @@ export class Sky {
     this.puff = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uNoise: { value: noiseTex }, uTime: { value: 0 }, uRise: { value: 0 }, uLift: { value: 0 }, uAmt: { value: 0.6 }, uLit: this.cloud.uniforms.uLit!, uShade: this.cloud.uniforms.uShade!, uAtmo: { value: ATMO } },
+      uniforms: { uNoise: { value: noiseTex }, uFloor: { value: floorTexture() }, uTime: { value: 0 }, uRise: { value: 0 }, uLift: { value: 0 }, uAmt: { value: 0.6 }, uLit: this.cloud.uniforms.uLit!, uShade: this.cloud.uniforms.uShade!, uAtmo: { value: ATMO } },
       vertexShader: PUFF_VS,
       fragmentShader: PUFF_FS,
     });

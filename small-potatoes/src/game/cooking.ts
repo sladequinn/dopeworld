@@ -3,7 +3,7 @@ import { tuber, type StepKind, type Tuber } from '../content';
 import { angleDelta, clamp, damp, easeInOut, rng, TAU } from '../core/math';
 import { K, KITCHEN } from '../world/layout';
 import { noiseTex, type Broth } from '../world/materials';
-import { tuberGeo } from '../world/tubers';
+import { freshMat, skinMat, tuberGeo } from '../world/tubers';
 import { chip, dishModel, knifeModel, showStages, slice, spoonModel, type Plated, type Recipe } from './dishes';
 import type { Activity, Env } from './env';
 
@@ -262,7 +262,7 @@ export class Cooking implements Activity {
     let pieces: { u0: number; u1: number; m: THREE.Mesh; x: number; tx: number; tilt: number }[] = [];
     const make = (u0: number, u1: number) => {
       const m = slice(t, u0, u1, 1.1);
-      if (peeled) m.material = [fleshSkin, (m.material as THREE.Material[])[1]!];
+      m.material = [peeled ? fleshSkin : skinMat, freshMat(t)];
       holder.add(m);
       return { u0, u1, m, x: 0, tx: 0, tilt: 0 };
     };

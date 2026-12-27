@@ -108,7 +108,12 @@ export class Rig {
     cam.position.x += Math.sin(time * 0.43) * 0.012 * this.sway;
     cam.position.y += Math.sin(time * 0.61) * 0.01 * this.sway;
     cam.lookAt(this.lookNow);
+    cam.aspect = innerWidth / Math.max(1, innerHeight);
+    // Tall windows open the lens instead of cropping the sides away. `goal.fov` stays the landscape value.
+    const lens = cam.fov;
+    if (cam.aspect < 1.25) cam.fov = 2 * Math.atan(Math.tan((lens * Math.PI) / 360) * (1.25 / cam.aspect)) * (180 / Math.PI);
     cam.updateProjectionMatrix();
+    cam.fov = lens;
     cam.updateMatrixWorld();
   }
 

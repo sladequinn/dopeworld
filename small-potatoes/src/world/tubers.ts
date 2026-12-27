@@ -265,6 +265,21 @@ export function faceMat(t: Tuber): THREE.MeshStandardMaterial {
   }
   return m;
 }
+const freshCache = new Map<string, THREE.MeshStandardMaterial>();
+/** A cut face on the board. It looks sideways, away from every lamp, so it carries a little light of its own. */
+export function freshMat(t: Tuber): THREE.MeshStandardMaterial {
+  let m = freshCache.get(t.id);
+  if (!m) {
+    m = faceMat(t).clone();
+    m.color.set(0xe8e2d6);
+    m.emissiveMap = m.map;
+    m.emissive.set(0xffe2b8);
+    m.emissiveIntensity = 0.32;
+    m.roughness = 0.4;
+    freshCache.set(t.id, m);
+  }
+  return m;
+}
 const cookedCache = new Map<string, THREE.MeshStandardMaterial>();
 /** The same cut face once it has been in a pot: warmer and wet. */
 export function cookedMat(t: Tuber): THREE.MeshStandardMaterial {
