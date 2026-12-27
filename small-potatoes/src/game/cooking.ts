@@ -537,7 +537,7 @@ export class Cooking implements Activity {
           if (n === max) end = 0.001;
         }
         showStages(p, n, t);
-        if (n && Math.random() < dt * 9) env.par.emit({ pos: PLATE.clone().add(new THREE.Vector3(0, 0.12, 0.02)), spread: 0.08, size: 0.08, grow: 0.15, life: 2.0, alpha: 0.34, color: this.steam, vel: new THREE.Vector3(0, 0.24, 0) });
+        if (n && Math.random() < dt * 7) env.par.emit({ pos: PLATE.clone().add(new THREE.Vector3(0, 0.12, 0.02)), spread: 0.09, size: 0.08, grow: 0.15, life: 2.0, alpha: 0.17, color: this.steam, vel: new THREE.Vector3(0, 0.24, 0) });
         if (end) {
           end += dt;
           p.root.rotation.y = damp(p.root.rotation.y, 0.5, 2, dt);

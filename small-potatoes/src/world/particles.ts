@@ -11,6 +11,8 @@ void main() {
   vec2 turned = mat2(c, s, -s, c) * position.xy; vUp = turned.y;
   mv.xy += turned * aAt.w;
   gl_Position = projectionMatrix * mv;
+  // Vapour tests depth a little nearer, so a puff never shows a straight line where its card meets the table.
+  if (aLook.z < 0.5) { vec4 n = projectionMatrix * vec4(mv.xy, min(mv.z + aAt.w * 0.6, -0.12), 1.0); gl_Position.z = n.z / n.w * gl_Position.w; }
 }`;
 const FS = /* glsl */ `
 uniform sampler2D uNoise; uniform vec3 uLight; varying vec2 vUv; varying vec4 vLook; varying vec3 vTint; varying vec3 vW; varying float vUp;
